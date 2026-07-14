@@ -1,0 +1,11 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+
+# Scratch / working drafts — not part of the shared library
+temp/
+
+# OS / editor cruft
+.DS_Store
+Thumbs.db
