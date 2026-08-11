@@ -1,0 +1,101 @@
+#!/usr/bin/env python3
+"""Scaffold a new Python project at a chosen level of formality.
+
+Creates the code and environment half of a new project: directory, package
+layout, tooling configuration, agent instruction files, git history, virtual
+environment, and dependencies. It deliberately creates no documentation --
+``docs/``, ``README.md``, and ``TODO.md`` belong to the ``setup-doc-structure``
+skill and ``USER_GUIDE.md`` Workflow A, which this tool hands off to.
+
+Uses only the Python standard library so any agent or shell can run it:
+
+    python scripts/new_project.py MyTool --profile standard --dry-run
+"""
+from __future__ import annotations
+
+import argparse
+import re
+import shutil
+import subprocess
+import tomllib
+from datetime import date
+from pathlib import Path
+
+# ---------------------------------------------------------------------------
+# Fixed locations (resolved relative to this script, not the CWD)
+# ---------------------------------------------------------------------------
+
+SCRIPT_DIR = Path(__file__).resolve().parent
+REPO_ROOT = SCRIPT_DIR.parent
+TEMPLATES_DIR = REPO_ROOT / "templates"
+PROFILES_PATH = TEMPLATES_DIR / "profiles.toml"
+PROJECT_TEMPLATES_DIR = TEMPLATES_DIR / "project"
+
+TOGGLE_KEYS = (
+    "layout", "agent_files", "tests", "lint",
+    "vscode", "git", "ci", "continuity", "libs", "doc_tier",
+)
+
+
+class ScaffoldError(Exception):
+    """A precondition failed. Raised before anything is written."""
+
+
+# ---------------------------------------------------------------------------
+# Profiles
+# ---------------------------------------------------------------------------
+
+def load_profiles(path: Path) -> tuple[dict[str, dict], dict[str, list[str]]]:
+    """Load the profile presets and library bundles from ``profiles.toml``.
+
+    Returns ``(profiles, bundles)``. Nothing is stored at module level, so
+    callers cannot depend on load order.
+    """
+    try:
+        data = tomllib.loads(path.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        raise ScaffoldError(f"profiles manifest not found: {path}") from None
+    except tomllib.TOMLDecodeError as exc:
+        raise ScaffoldError(f"profiles manifest is not valid TOML: {exc}") from None
+    if "profiles" not in data:
+        raise ScaffoldError(f"no [profiles] table in {path}")
+    return data["profiles"], data.get("bundles", {})
+
+
+def resolve_config(profile: str, profiles: dict, overrides: dict,
+                   bundles: dict[str, list[str]]) -> dict:
+    """Merge a preset with CLI overrides into a full toggle dict."""
+    if profile not in profiles:
+        known = ", ".join(sorted(profiles))
+        raise ScaffoldError(f"unknown profile {profile!r}; known profiles: {known}")
+    cfg = dict(profiles[profile])
+    cfg["profile"] = profile
+    for key, value in overrides.items():
+        if value is not None:
+            cfg[key] = value
+    missing = [k for k in TOGGLE_KEYS if k not in cfg]
+    if missing:
+        raise ScaffoldError(
+            f"profile {profile!r} is missing toggles: {', '.join(missing)}"
+        )
+    for bundle in cfg["libs"]:
+        if bundle not in bundles:
+            known = ", ".join(sorted(bundles))
+            raise ScaffoldError(f"unknown bundle {bundle!r}; known bundles: {known}")
+    # Resolve packages once, here, so no downstream function needs the
+    # bundles table or can be called in the wrong order.
+    cfg["packages"] = expand_libs(cfg, bundles)
+    return cfg
+
+
+def expand_libs(cfg: dict, bundles: dict[str, list[str]]) -> list[str]:
+    """Expand the config's bundle names to packages, implying ``dev``."""
+    names = list(cfg["libs"])
+    if (cfg.get("tests") or cfg.get("lint")) and "dev" not in names:
+        names.append("dev")
+    packages: list[str] = []
+    for bundle in names:
+        for package in bundles.get(bundle, []):
+            if package not in packages:
+                packages.append(package)
+    return packages

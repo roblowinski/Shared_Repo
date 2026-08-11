@@ -1,0 +1,60 @@
+# Presets and feature toggles for scripts/new_project.py.
+# A profile is a named preset of toggles. Every toggle is also a CLI flag,
+# so a preset is a starting point, not a fixed bundle.
+# Adding a tier here requires no Python change.
+
+[bundles]
+dev    = ["pytest", "pytest-cov", "ruff", "mypy"]
+data   = ["pandas", "numpy", "openpyxl", "XlsxWriter", "tabulate"]
+plot   = ["matplotlib", "seaborn"]
+geo    = ["shapely", "pyproj", "geopandas", "fiona", "pyshp", "simplekml"]
+cli    = ["rich", "colorama", "tqdm", "questionary"]
+report = ["python-docx", "reportlab"]
+
+[profiles.script]
+layout      = "flat"
+agent_files = "stub"
+tests       = false
+lint        = false
+vscode      = true
+git         = false
+ci          = false
+continuity  = false
+libs        = ["cli"]
+doc_tier    = "none"
+
+[profiles.tool]
+layout      = "flat"
+agent_files = "stub"
+tests       = true
+lint        = true
+vscode      = true
+git         = true
+ci          = false
+continuity  = false
+libs        = ["cli"]
+doc_tier    = "light"
+
+[profiles.standard]
+layout      = "src"
+agent_files = "all"
+tests       = true
+lint        = true
+vscode      = true
+git         = true
+ci          = false
+continuity  = false
+libs        = []
+doc_tier    = "full"
+
+[profiles.full]
+layout      = "src"
+agent_files = "all"
+tests       = true
+lint        = true
+vscode      = true
+git         = true
+ci          = true
+continuity  = true
+libs        = []
+doc_tier    = "full"
