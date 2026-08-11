@@ -28,13 +28,13 @@
 
 ## File Structure
 
-| File | Responsibility |
-| --- | --- |
-| `scripts/new_project.py` | The whole tool. Single file by design: it must be copyable and runnable standalone by any agent, matching the existing `build_prompt_library.py` convention. Organized with the same section-banner comments. |
-| `scripts/test_new_project.py` | `unittest` suite. Runs entirely offline with git/venv/install disabled. |
-| `templates/profiles.toml` | Presets, feature toggles, and library bundles. Data only. |
-| `templates/NEW_PROJECT.md` | Provider-neutral written procedure for agents and humans. |
-| `templates/project/*.tmpl` | The rendered template files. |
+| File                          | Responsibility                                                                                                                                                                                                |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `scripts/new_project.py`      | The whole tool. Single file by design: it must be copyable and runnable standalone by any agent, matching the existing `build_prompt_library.py` convention. Organized with the same section-banner comments. |
+| `scripts/test_new_project.py` | `unittest` suite. Runs entirely offline with git/venv/install disabled.                                                                                                                                       |
+| `templates/profiles.toml`     | Presets, feature toggles, and library bundles. Data only.                                                                                                                                                     |
+| `templates/NEW_PROJECT.md`    | Provider-neutral written procedure for agents and humans.                                                                                                                                                     |
+| `templates/project/*.tmpl`    | The rendered template files.                                                                                                                                                                                  |
 
 `new_project.py` is expected to reach roughly 500–600 lines. Keep it sectioned with the banner-comment style already used in `build_prompt_library.py` rather than splitting into modules — a multi-file tool would defeat the copy-and-run property that makes it agent-agnostic.
 
@@ -43,13 +43,15 @@
 ### Task 1: Profile loading and toggle resolution
 
 **Files:**
+
 - Create: `templates/profiles.toml`
 - Create: `scripts/new_project.py`
 - Test: `scripts/test_new_project.py`
 
 **Interfaces:**
+
 - Consumes: nothing.
-- Produces: `load_profiles(path: Path) -> dict[str, dict]`, `LIB_BUNDLES: dict[str, list[str]]`, `resolve_config(profile: str, profiles: dict, overrides: dict) -> dict`. `resolve_config` returns the fully-resolved toggle dict with keys `layout`, `agent_files`, `tests`, `lint`, `vscode`, `git`, `ci`, `continuity`, `libs`.
+- Produces: `load_profiles(path: Path) -> tuple[dict, dict]` returning `(profiles, bundles)`; `resolve_config(profile: str, profiles: dict, overrides: dict, bundles: dict) -> dict`; `expand_libs(cfg: dict, bundles: dict) -> list[str]`. `resolve_config` returns the fully-resolved toggle dict with keys `layout`, `agent_files`, `tests`, `lint`, `vscode`, `git`, `ci`, `continuity`, `libs`, `doc_tier`, `profile`, and `packages` — the expanded package list, resolved once here so no downstream function needs the bundles table.
 
 - [ ] **Step 1: Write `templates/profiles.toml`**
 
@@ -144,7 +146,7 @@ import new_project as np  # noqa: E402
 
 class ProfileTests(unittest.TestCase):
     def setUp(self):
-        self.profiles = np.load_profiles(np.PROFILES_PATH)
+        self.profiles, self.bundles = np.load_profiles(np.PROFILES_PATH)
 
     def test_all_four_presets_load(self):
         self.assertEqual(
@@ -152,7 +154,7 @@ class ProfileTests(unittest.TestCase):
         )
 
     def test_script_preset_is_minimal(self):
-        cfg = np.resolve_config("script", self.profiles, {})
+        cfg = np.resolve_config("script", self.profiles, {}, self.bundles)
         self.assertEqual(cfg["layout"], "flat")
         self.assertEqual(cfg["agent_files"], "stub")
         self.assertEqual(cfg["doc_tier"], "none")
@@ -160,31 +162,31 @@ class ProfileTests(unittest.TestCase):
         self.assertFalse(cfg["git"])
 
     def test_full_preset_enables_ci_and_continuity(self):
-        cfg = np.resolve_config("full", self.profiles, {})
+        cfg = np.resolve_config("full", self.profiles, {}, self.bundles)
         self.assertTrue(cfg["ci"])
         self.assertTrue(cfg["continuity"])
         self.assertEqual(cfg["doc_tier"], "full")
 
     def test_override_beats_preset(self):
-        cfg = np.resolve_config("script", self.profiles, {"tests": True})
+        cfg = np.resolve_config("script", self.profiles, {"tests": True}, self.bundles)
         self.assertTrue(cfg["tests"])
         self.assertEqual(cfg["layout"], "flat")
 
     def test_unknown_profile_raises(self):
         with self.assertRaises(np.ScaffoldError):
-            np.resolve_config("nope", self.profiles, {})
+            np.resolve_config("nope", self.profiles, {}, self.bundles)
 
     def test_libs_expand_from_bundles(self):
-        cfg = np.resolve_config("script", self.profiles, {"libs": ["data"]})
-        self.assertIn("pandas", np.expand_libs(cfg["libs"], cfg))
+        cfg = np.resolve_config("script", self.profiles, {"libs": ["data"]}, self.bundles)
+        self.assertIn("pandas", cfg["packages"])
 
     def test_unknown_bundle_raises(self):
         with self.assertRaises(np.ScaffoldError):
-            np.resolve_config("script", self.profiles, {"libs": ["nosuch"]})
+            np.resolve_config("script", self.profiles, {"libs": ["nosuch"]}, self.bundles)
 
     def test_dev_bundle_implied_by_tests(self):
-        cfg = np.resolve_config("standard", self.profiles, {})
-        self.assertIn("pytest", np.expand_libs(cfg["libs"], cfg))
+        cfg = np.resolve_config("standard", self.profiles, {}, self.bundles)
+        self.assertIn("pytest", cfg["packages"])
 
 
 if __name__ == "__main__":
@@ -216,7 +218,12 @@ Uses only the Python standard library so any agent or shell can run it:
 """
 from __future__ import annotations
 
+import argparse
+import re
+import shutil
+import subprocess
 import tomllib
+from datetime import date
 from pathlib import Path
 
 # ---------------------------------------------------------------------------
@@ -243,8 +250,12 @@ class ScaffoldError(Exception):
 # Profiles
 # ---------------------------------------------------------------------------
 
-def load_profiles(path: Path) -> dict[str, dict]:
-    """Load the profile presets from ``profiles.toml``."""
+def load_profiles(path: Path) -> tuple[dict[str, dict], dict[str, list[str]]]:
+    """Load the profile presets and library bundles from ``profiles.toml``.
+
+    Returns ``(profiles, bundles)``. Nothing is stored at module level, so
+    callers cannot depend on load order.
+    """
     try:
         data = tomllib.loads(path.read_text(encoding="utf-8"))
     except FileNotFoundError:
@@ -253,15 +264,11 @@ def load_profiles(path: Path) -> dict[str, dict]:
         raise ScaffoldError(f"profiles manifest is not valid TOML: {exc}") from None
     if "profiles" not in data:
         raise ScaffoldError(f"no [profiles] table in {path}")
-    _BUNDLES.clear()
-    _BUNDLES.update(data.get("bundles", {}))
-    return data["profiles"]
+    return data["profiles"], data.get("bundles", {})
 
 
-_BUNDLES: dict[str, list[str]] = {}
-
-
-def resolve_config(profile: str, profiles: dict, overrides: dict) -> dict:
+def resolve_config(profile: str, profiles: dict, overrides: dict,
+                   bundles: dict[str, list[str]]) -> dict:
     """Merge a preset with CLI overrides into a full toggle dict."""
     if profile not in profiles:
         known = ", ".join(sorted(profiles))
@@ -277,20 +284,23 @@ def resolve_config(profile: str, profiles: dict, overrides: dict) -> dict:
             f"profile {profile!r} is missing toggles: {', '.join(missing)}"
         )
     for bundle in cfg["libs"]:
-        if bundle not in _BUNDLES:
-            known = ", ".join(sorted(_BUNDLES))
+        if bundle not in bundles:
+            known = ", ".join(sorted(bundles))
             raise ScaffoldError(f"unknown bundle {bundle!r}; known bundles: {known}")
+    # Resolve packages once, here, so no downstream function needs the
+    # bundles table or can be called in the wrong order.
+    cfg["packages"] = expand_libs(cfg, bundles)
     return cfg
 
 
-def expand_libs(bundles: list[str], cfg: dict) -> list[str]:
-    """Expand bundle names to package names, implying ``dev`` where needed."""
-    names = list(bundles)
+def expand_libs(cfg: dict, bundles: dict[str, list[str]]) -> list[str]:
+    """Expand the config's bundle names to packages, implying ``dev``."""
+    names = list(cfg["libs"])
     if (cfg.get("tests") or cfg.get("lint")) and "dev" not in names:
         names.append("dev")
     packages: list[str] = []
     for bundle in names:
-        for package in _BUNDLES.get(bundle, []):
+        for package in bundles.get(bundle, []):
             if package not in packages:
                 packages.append(package)
     return packages
@@ -313,10 +323,12 @@ git commit -m "Add profile loading and toggle resolution for the scaffolder"
 ### Task 2: Name derivation and validation
 
 **Files:**
+
 - Modify: `scripts/new_project.py`
 - Test: `scripts/test_new_project.py`
 
 **Interfaces:**
+
 - Consumes: `ScaffoldError` from Task 1.
 - Produces: `derive_names(project_name: str, package_override: str | None = None) -> dict` returning keys `project_name` and `package_name`.
 
@@ -372,8 +384,6 @@ Add to `scripts/new_project.py`, after the profiles section:
 # Names
 # ---------------------------------------------------------------------------
 
-import re  # noqa: E402  (grouped with its section for readability)
-
 _CAMEL_BOUNDARY_1 = re.compile(r"(.)([A-Z][a-z]+)")
 _CAMEL_BOUNDARY_2 = re.compile(r"([a-z0-9])([A-Z])")
 
@@ -421,10 +431,12 @@ git commit -m "Add project and package name derivation"
 ### Task 3: Strict template rendering
 
 **Files:**
+
 - Modify: `scripts/new_project.py`
 - Test: `scripts/test_new_project.py`
 
 **Interfaces:**
+
 - Consumes: `ScaffoldError`.
 - Produces: `build_tokens(names: dict, cfg: dict, description: str, python_version: str) -> dict[str, str]`, `render(text: str, tokens: dict[str, str]) -> str`. `render` raises `ScaffoldError` on any unresolved `{{...}}`.
 
@@ -449,8 +461,8 @@ class RenderTests(unittest.TestCase):
         self.assertEqual(np.render("plain text", {}), "plain text")
 
     def test_build_tokens_has_all_documented_keys(self):
-        profiles = np.load_profiles(np.PROFILES_PATH)
-        cfg = np.resolve_config("standard", profiles, {})
+        profiles, bundles = np.load_profiles(np.PROFILES_PATH)
+        cfg = np.resolve_config("standard", profiles, {}, bundles)
         tokens = np.build_tokens(
             np.derive_names("MyTool"), cfg, "A tool.", "3.14"
         )
@@ -461,8 +473,8 @@ class RenderTests(unittest.TestCase):
             self.assertIn(key, tokens)
 
     def test_ruff_target_derived_from_python_version(self):
-        profiles = np.load_profiles(np.PROFILES_PATH)
-        cfg = np.resolve_config("standard", profiles, {})
+        profiles, bundles = np.load_profiles(np.PROFILES_PATH)
+        cfg = np.resolve_config("standard", profiles, {}, bundles)
         tokens = np.build_tokens(np.derive_names("MyTool"), cfg, "A tool.", "3.14")
         self.assertEqual(tokens["ruff_target"], "py314")
 ```
@@ -479,8 +491,6 @@ Expected: FAIL — `AttributeError: module 'new_project' has no attribute 'rende
 # Rendering
 # ---------------------------------------------------------------------------
 
-from datetime import date as _date  # noqa: E402
-
 _TOKEN_RE = re.compile(r"\{\{(\w+)\}\}")
 
 
@@ -488,7 +498,7 @@ def build_tokens(
     names: dict, cfg: dict, description: str, python_version: str
 ) -> dict[str, str]:
     """Assemble the substitution tokens for a render pass."""
-    today = _date.today()
+    today = date.today()
     return {
         "project_name": names["project_name"],
         "package_name": names["package_name"],
@@ -533,6 +543,7 @@ git commit -m "Add strict template rendering"
 ### Task 4: The template files
 
 **Files:**
+
 - Create: `templates/project/AGENTS.stub.md.tmpl`
 - Create: `templates/project/AGENTS.full.md.tmpl`
 - Create: `templates/project/CLAUDE.md.tmpl`
@@ -550,6 +561,7 @@ git commit -m "Add strict template rendering"
 - Test: `scripts/test_new_project.py`
 
 **Interfaces:**
+
 - Consumes: `render`, `build_tokens`.
 - Produces: the template files themselves. No new Python symbols.
 
@@ -560,8 +572,8 @@ This task has no TDD cycle of its own beyond a guard test — it is content. The
 ```python
 class TemplateFileTests(unittest.TestCase):
     def setUp(self):
-        profiles = np.load_profiles(np.PROFILES_PATH)
-        cfg = np.resolve_config("full", profiles, {})
+        profiles, bundles = np.load_profiles(np.PROFILES_PATH)
+        cfg = np.resolve_config("full", profiles, {}, bundles)
         self.tokens = np.build_tokens(
             np.derive_names("MyTool"), cfg, "A tool.", "3.14"
         )
@@ -671,6 +683,7 @@ This project sits at documentation tier **full**
 tree, `README.md`, and `TODO.md` are created by the `setup-doc-structure` skill —
 see `shared/USER_GUIDE.md` Workflow A. Do not hand-create docset documents;
 use the `04`–`18` prompts.
+
 ```
 
 `templates/project/CLAUDE.md.tmpl`:
@@ -914,12 +927,9 @@ from __future__ import annotations
 
 
 def test_package_imports():
-    import {{package_name}}  # noqa: F401
+    import {{package_name}} as pkg
 
-
-def test_placeholder_is_replaced():
-    """Delete this test once real tests exist."""
-    assert True
+    assert pkg.__name__ == "{{package_name}}"
 ```
 
 `templates/project/PROJECT_STATE.md.tmpl`:
@@ -993,10 +1003,12 @@ git commit -m "Add the project template set"
 ### Task 5: File plan computation
 
 **Files:**
+
 - Modify: `scripts/new_project.py`
 - Test: `scripts/test_new_project.py`
 
 **Interfaces:**
+
 - Consumes: `resolve_config`, `derive_names`, `expand_libs`.
 - Produces: `build_file_plan(cfg: dict, names: dict) -> list[tuple[str, str]]` returning `(relative_destination_path, template_name)` pairs. A template name of `""` means the content is generated inline rather than from a template file (used for `requirements.txt`).
 
@@ -1005,11 +1017,11 @@ git commit -m "Add the project template set"
 ```python
 class FilePlanTests(unittest.TestCase):
     def setUp(self):
-        self.profiles = np.load_profiles(np.PROFILES_PATH)
+        self.profiles, self.bundles = np.load_profiles(np.PROFILES_PATH)
         self.names = np.derive_names("MyTool")
 
     def plan_for(self, profile, **overrides):
-        cfg = np.resolve_config(profile, self.profiles, overrides)
+        cfg = np.resolve_config(profile, self.profiles, overrides, self.bundles)
         return dict(np.build_file_plan(cfg, self.names)), cfg
 
     def test_script_profile_is_minimal(self):
@@ -1117,7 +1129,7 @@ def build_file_plan(cfg: dict, names: dict) -> list[tuple[str, str]]:
         plan.append((".ai/PROJECT_STATE.md", "PROJECT_STATE.md.tmpl"))
         plan.append((".ai/SESSION_LOG.md", "SESSION_LOG.md.tmpl"))
 
-    packages = expand_libs(cfg["libs"], cfg)
+    packages = cfg["packages"]
     if packages:
         plan.append(("requirements.txt", ""))
     return plan
@@ -1126,7 +1138,7 @@ def build_file_plan(cfg: dict, names: dict) -> list[tuple[str, str]]:
 def inline_content(dest: str, cfg: dict, names: dict) -> str:
     """Content for planned files that have no template file."""
     if dest == "requirements.txt":
-        return "\n".join(expand_libs(cfg["libs"], cfg)) + "\n"
+        return "\n".join(cfg["packages"]) + "\n"
     if dest.endswith("__init__.py"):
         return f'"""{names["project_name"]} package."""\n'
     raise ScaffoldError(f"no inline content defined for {dest}")
@@ -1149,10 +1161,12 @@ git commit -m "Add file plan computation per profile"
 ### Task 6: Transactional writing, dry-run, and non-destructiveness
 
 **Files:**
+
 - Modify: `scripts/new_project.py`
 - Test: `scripts/test_new_project.py`
 
 **Interfaces:**
+
 - Consumes: `build_file_plan`, `inline_content`, `render`, `build_tokens`.
 - Produces: `write_project(dest: Path, cfg: dict, names: dict, tokens: dict, into_existing: bool = False, dry_run: bool = False) -> dict` returning keys `written` (list of relative paths), `skipped` (list of `(path, reason)`), and `created_root` (bool).
 
@@ -1164,9 +1178,9 @@ import tempfile
 
 class WriteTests(unittest.TestCase):
     def setUp(self):
-        self.profiles = np.load_profiles(np.PROFILES_PATH)
+        self.profiles, self.bundles = np.load_profiles(np.PROFILES_PATH)
         self.names = np.derive_names("MyTool")
-        self.cfg = np.resolve_config("standard", self.profiles, {})
+        self.cfg = np.resolve_config("standard", self.profiles, {}, self.bundles)
         self.tokens = np.build_tokens(self.names, self.cfg, "A tool.", "3.14")
         self._tmp = tempfile.TemporaryDirectory()
         self.root = Path(self._tmp.name)
@@ -1251,8 +1265,6 @@ Expected: FAIL — `AttributeError: module 'new_project' has no attribute 'write
 # Writing (transactional)
 # ---------------------------------------------------------------------------
 
-import shutil  # noqa: E402
-
 
 def _resolve_content(dest_rel: str, template: str, cfg: dict,
                      names: dict, tokens: dict) -> str:
@@ -1333,10 +1345,12 @@ git commit -m "Add transactional project writing with dry-run and no-overwrite"
 ### Task 7: Best-effort bootstrap and the handoff message
 
 **Files:**
+
 - Modify: `scripts/new_project.py`
 - Test: `scripts/test_new_project.py`
 
 **Interfaces:**
+
 - Consumes: `write_project`, `expand_libs`.
 - Produces: `run_bootstrap(dest: Path, cfg: dict, names: dict, no_git=False, no_venv=False, no_install=False) -> list[dict]` where each dict has keys `step`, `ok`, `detail`, `manual`. Also `format_handoff(cfg: dict, names: dict) -> str`.
 
@@ -1345,11 +1359,11 @@ git commit -m "Add transactional project writing with dry-run and no-overwrite"
 ```python
 class BootstrapTests(unittest.TestCase):
     def setUp(self):
-        self.profiles = np.load_profiles(np.PROFILES_PATH)
+        self.profiles, self.bundles = np.load_profiles(np.PROFILES_PATH)
         self.names = np.derive_names("MyTool")
 
     def test_all_steps_skipped_when_disabled(self):
-        cfg = np.resolve_config("standard", self.profiles, {})
+        cfg = np.resolve_config("standard", self.profiles, {}, self.bundles)
         with tempfile.TemporaryDirectory() as tmp:
             results = np.run_bootstrap(
                 Path(tmp), cfg, self.names,
@@ -1359,27 +1373,27 @@ class BootstrapTests(unittest.TestCase):
         self.assertTrue(all("skipped" in r["detail"] for r in results))
 
     def test_script_tier_handoff_mentions_no_documentation(self):
-        cfg = np.resolve_config("script", self.profiles, {})
+        cfg = np.resolve_config("script", self.profiles, {}, self.bundles)
         text = np.format_handoff(cfg, self.names)
         self.assertIn("tier none", text.lower())
         self.assertIn("docstring", text.lower())
         self.assertNotIn("Workflow A Step 1", text)
 
     def test_standard_tier_handoff_points_at_workflow_a(self):
-        cfg = np.resolve_config("standard", self.profiles, {})
+        cfg = np.resolve_config("standard", self.profiles, {}, self.bundles)
         text = np.format_handoff(cfg, self.names)
         self.assertIn("Workflow A", text)
         self.assertIn("doc folder structure", text.lower())
 
     def test_light_tier_handoff_mentions_readme_and_todo(self):
-        cfg = np.resolve_config("tool", self.profiles, {})
+        cfg = np.resolve_config("tool", self.profiles, {}, self.bundles)
         text = np.format_handoff(cfg, self.names)
         self.assertIn("README.md", text)
         self.assertIn("TODO.md", text)
 
     def test_handoff_never_recommends_the_py_launcher(self):
         for profile in ("script", "tool", "standard", "full"):
-            cfg = np.resolve_config(profile, self.profiles, {})
+            cfg = np.resolve_config(profile, self.profiles, {}, self.bundles)
             with self.subTest(profile=profile):
                 self.assertNotIn("py -m", np.format_handoff(cfg, self.names))
 ```
@@ -1395,8 +1409,6 @@ Expected: FAIL — `AttributeError: module 'new_project' has no attribute 'run_b
 # ---------------------------------------------------------------------------
 # Bootstrap (best-effort: failures never invalidate the written tree)
 # ---------------------------------------------------------------------------
-
-import subprocess  # noqa: E402
 
 VENV_PYTHON = Path(".venv") / "Scripts" / "python.exe"
 
@@ -1446,7 +1458,7 @@ def run_bootstrap(dest: Path, cfg: dict, names: dict, no_git: bool = False,
         record("create .venv", True, "skipped", "")
         ok = False
 
-    packages = expand_libs(cfg["libs"], cfg)
+    packages = cfg["packages"]
     venv_python = dest / VENV_PYTHON
     if packages and not no_install and venv_python.is_file():
         cmd = [str(venv_python), "-m", "pip", "install", "-q", *packages]
@@ -1510,10 +1522,12 @@ git commit -m "Add best-effort bootstrap and tier-aware handoff"
 ### Task 8: CLI wiring and exit codes
 
 **Files:**
+
 - Modify: `scripts/new_project.py`
 - Test: `scripts/test_new_project.py`
 
 **Interfaces:**
+
 - Consumes: everything above.
 - Produces: `build_parser() -> argparse.ArgumentParser`, `main(argv: list[str] | None = None) -> int`.
 
@@ -1569,8 +1583,6 @@ Expected: FAIL — `AttributeError: module 'new_project' has no attribute 'main'
 # ---------------------------------------------------------------------------
 # CLI
 # ---------------------------------------------------------------------------
-
-import argparse  # noqa: E402
 
 
 def _add_toggle(parser: argparse.ArgumentParser, name: str, help_text: str):
@@ -1635,8 +1647,8 @@ def main(argv: list[str] | None = None) -> int:
 
     # ---- Stage 1: scaffolding (transactional) ----
     try:
-        profiles = load_profiles(PROFILES_PATH)
-        cfg = resolve_config(args.profile, profiles, overrides)
+        profiles, bundles = load_profiles(PROFILES_PATH)
+        cfg = resolve_config(args.profile, profiles, overrides, bundles)
         names = derive_names(args.name, args.package)
         tokens = build_tokens(
             names, cfg, args.desc or f"{names['project_name']}.",
@@ -1713,6 +1725,7 @@ git commit -m "Add CLI wiring, staged exit codes, and dry-run output"
 ### Task 9: The written procedure and agent discovery
 
 **Files:**
+
 - Create: `templates/NEW_PROJECT.md`
 - Modify: `USER_GUIDE.md`
 - Modify: `README.md`
@@ -1721,6 +1734,7 @@ git commit -m "Add CLI wiring, staged exit codes, and dry-run output"
 - Test: `scripts/test_new_project.py`
 
 **Interfaces:**
+
 - Consumes: the finished CLI.
 - Produces: no Python symbols. This task makes the tool discoverable.
 
@@ -1769,12 +1783,12 @@ This covers the **code and environment** half. The **documentation** half is
 
 ## 1. Choose a profile
 
-| Profile | Fits | Produces |
-| --- | --- | --- |
-| `script` | a scratch utility, one file | `<name>.py`, `.venv`, `.vscode/`, `.gitignore`, a short `AGENTS.md` |
-| `tool` | a packaged CLI with tests | the above plus `tests/`, `pyproject.toml`, ruff/mypy, git |
-| `standard` | a library or application | `src/` layout, all three agent files, git |
-| `full` | an application with CI | the above plus CI workflow and `.ai/` continuity files |
+| Profile    | Fits                        | Produces                                                            |
+| ---------- | --------------------------- | ------------------------------------------------------------------- |
+| `script`   | a scratch utility, one file | `<name>.py`, `.venv`, `.vscode/`, `.gitignore`, a short `AGENTS.md` |
+| `tool`     | a packaged CLI with tests   | the above plus `tests/`, `pyproject.toml`, ruff/mypy, git           |
+| `standard` | a library or application    | `src/` layout, all three agent files, git                           |
+| `full`     | an application with CI      | the above plus CI workflow and `.ai/` continuity files              |
 
 Pick the lowest profile that honestly fits. Promotion is additive: re-run at a
 higher profile with `--into-existing` and only the missing files are added.
@@ -1838,11 +1852,12 @@ folder structure here"*, then `USER_GUIDE.md` Workflow A from Step 1.
 
 ## Exit codes
 
-| Code | Meaning |
-| --- | --- |
-| `0` | success |
-| `1` | scaffolding failed; nothing was written |
-| `2` | files are correct; a bootstrap step failed (see printed commands) |
+| Code | Meaning                                                           |
+| ---- | ----------------------------------------------------------------- |
+| `0`  | success                                                           |
+| `1`  | scaffolding failed; nothing was written                           |
+| `2`  | files are correct; a bootstrap step failed (see printed commands) |
+
 ```
 
 - [ ] **Step 4: Add the pointer to `USER_GUIDE.md`**
@@ -1899,10 +1914,12 @@ Note: the two global config files live outside the repo and are not committed.
 ### Task 10: End-to-end verification and TODO reconciliation
 
 **Files:**
+
 - Modify: `docs/active/todo/TODO.md`
 - Modify: `docs/active/docset/DOCSET_STATUS.md`
 
 **Interfaces:**
+
 - Consumes: the finished tool.
 - Produces: nothing. This task proves the tool works for real and closes the tracker.
 
