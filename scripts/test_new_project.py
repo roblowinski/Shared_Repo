@@ -152,6 +152,27 @@ class RenderTests(unittest.TestCase):
         text = "This is a plain template with no markup at all."
         self.assertEqual(np.render(text, {}), text)
 
+    def test_flat_json_object_renders_untouched(self):
+        text = '{"default": true, "MD013": false}'
+        self.assertEqual(np.render(text, {}), text)
+
+    def test_nested_json_object_renders_untouched(self):
+        text = '{"[python]": {"editor.x": "explicit"}}'
+        self.assertEqual(np.render(text, {}), text)
+
+    def test_python_fstring_renders_untouched(self):
+        text = 'print(f"{name} done")'
+        self.assertEqual(np.render(text, {}), text)
+
+    def test_python_dict_renders_untouched(self):
+        text = 'd = {"a": 1}'
+        self.assertEqual(np.render(text, {}), text)
+
+    def test_token_with_json_braces_renders_both(self):
+        text = '{"name": "{{project_name}}"}'
+        out = np.render(text, {"project_name": "MyTool"})
+        self.assertEqual(out, '{"name": "MyTool"}')
+
 
 if __name__ == "__main__":
     unittest.main()

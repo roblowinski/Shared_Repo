@@ -160,30 +160,27 @@ def build_tokens(
 
 
 def render(text: str, tokens: dict[str, str]) -> str:
-    """Substitute ``{{token}}`` placeholders, failing on any left unresolved."""
+    """Substitute ``{{token}}`` placeholders.
+
+    Raises on malformed markup and on unknown tokens. Ordinary braces are
+    left alone: JSON and Python templates are full of them.
+    """
     def _replace(match: re.Match) -> str:
         key = match.group(1)
         if key not in tokens:
             raise ScaffoldError(f"template uses unknown token {{{{{key}}}}}")
         return tokens[key]
 
-    out = _TOKEN_RE.sub(_replace, text)
-    # Any surviving brace pair means markup the substitution pass could not
-    # see: "{{ spaced }}", "{{a-b}}", an unterminated "{{", or "{{{x}}}".
-    # Check for paired braces first (most common malformed case).
-    for bad in ("{{", "}}"):
-        index = out.find(bad)
-        if index != -1:
+    # Every "{{" must open a well-formed token. This catches "{{ spaced }}",
+    # "{{a-b}}", an unterminated "{{", and "{{{x}}}" (whose first "{{" does
+    # not start a valid match) without rejecting ordinary braces.
+    index = text.find("{{")
+    while index != -1:
+        if not _TOKEN_RE.match(text, index):
             start = max(0, index - 20)
             raise ScaffoldError(
-                f"malformed template markup near {out[start:index + 20]!r}"
+                f"malformed template markup near {text[start:index + 20]!r}"
             )
-    # Check for any leftover single braces (handles cases like {value} from {{{x}}}).
-    for bad in ("{", "}"):
-        index = out.find(bad)
-        if index != -1:
-            start = max(0, index - 20)
-            raise ScaffoldError(
-                f"malformed template markup near {out[start:index + 20]!r}"
-            )
-    return out
+        index = text.find("{{", index + 2)
+
+    return _TOKEN_RE.sub(_replace, text)
