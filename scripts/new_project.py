@@ -99,3 +99,37 @@ def expand_libs(cfg: dict, bundles: dict[str, list[str]]) -> list[str]:
             if package not in packages:
                 packages.append(package)
     return packages
+
+
+# ---------------------------------------------------------------------------
+# Names
+# ---------------------------------------------------------------------------
+
+_CAMEL_BOUNDARY_1 = re.compile(r"(.)([A-Z][a-z]+)")
+_CAMEL_BOUNDARY_2 = re.compile(r"([a-z0-9])([A-Z])")
+
+
+def derive_names(project_name: str, package_override: str | None = None) -> dict:
+    """Derive the project directory name and Python package name."""
+    name = project_name.strip()
+    if not name:
+        raise ScaffoldError("project name is empty")
+    if any(sep in name for sep in ("/", "\\", ":")):
+        raise ScaffoldError(
+            f"project name {project_name!r} must not contain a path separator"
+        )
+
+    if package_override is not None:
+        package = package_override
+    else:
+        package = _CAMEL_BOUNDARY_1.sub(r"\1_\2", name)
+        package = _CAMEL_BOUNDARY_2.sub(r"\1_\2", package)
+        package = re.sub(r"[\s\-.]+", "_", package).lower()
+        package = re.sub(r"_+", "_", package).strip("_")
+
+    if not package.isidentifier() or package != package.lower():
+        raise ScaffoldError(
+            f"derived package name {package!r} is not a valid lowercase "
+            f"Python identifier; pass --package to set it explicitly"
+        )
+    return {"project_name": name, "package_name": package}
