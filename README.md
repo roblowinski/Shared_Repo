@@ -28,6 +28,8 @@ See `ROADMAP.md` for planned enhancements, adoption sequencing, and guiding prin
 |-----------------------------------------|------------------------------------------------------------------------------------|-------------------------|
 | `rules/`                                | Mandatory engineering policy, workflow, collaboration, and guidance documents      | ✅ Source of truth       |
 | `ai_prompt_library/`                    | Canonical prompt sources, category files, `README.md`, and `prompt_cheat_sheet.md` | ✅ Source of truth       |
+| `documentation/`                        | Documentation folder standard (`DOC_STRUCTURE.md`) and the documentation prompt library (`doc_prompts/`) | ✅ Source of truth       |
+| `USER_GUIDE.md`                         | How to use the shared assets on a project (new-repo and cleanup workflows)          | ✅ Source of truth       |
 | `prompts/docstring_format.md`           | Hand-authored docstring-format guidance                                            | ✅ Source of truth       |
 | `prompts/ai_prompt_library_additons.md` | Hand-authored prompt-library additions document                                    | ✅ Source of truth       |
 | `prompts/ai_prompt_library.md`          | Generated combined prompt library                                                  | ❌ Do not hand-edit      |
