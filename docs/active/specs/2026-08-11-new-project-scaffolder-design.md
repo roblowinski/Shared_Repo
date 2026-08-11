@@ -112,14 +112,14 @@ it genuinely agent-agnostic.
 
 ### Substitution tokens
 
-| Token | Source | Example |
-| --- | --- | --- |
-| `{{project_name}}` | positional argument | `MyTool` |
-| `{{package_name}}` | derived, `--package` overrides | `my_tool` |
-| `{{description}}` | `--desc`, else placeholder | `Fetches tide data.` |
-| `{{python_version}}` | `--python`, else `3.13` | `3.13` |
-| `{{date}}` | today, ISO | `2026-08-11` |
-| `{{year}}` | today | `2026` |
+| Token                | Source                         | Example              |
+| -------------------- | ------------------------------ | -------------------- |
+| `{{project_name}}`   | positional argument            | `MyTool`             |
+| `{{package_name}}`   | derived, `--package` overrides | `my_tool`            |
+| `{{description}}`    | `--desc`, else placeholder     | `Fetches tide data.` |
+| `{{python_version}}` | `--python`, else `3.13`        | `3.13`               |
+| `{{date}}`           | today, ISO                     | `2026-08-11`         |
+| `{{year}}`           | today                          | `2026`               |
 
 Rendering is strict: any unresolved `{{...}}` left in output is a bug and fails
 the run.
@@ -136,31 +136,31 @@ requires no Python change.
 
 ### Toggles
 
-| Toggle | Values | Effect |
-| --- | --- | --- |
-| `layout` | `flat` \| `src` | `<name>.py` at root, or `src/<package>/` |
-| `agent_files` | `none` \| `stub` \| `all` | see below |
-| `tests` | bool | `tests/` with a placeholder test |
-| `lint` | bool | ruff + mypy config, `.markdownlint.json` |
-| `vscode` | bool | `.vscode/settings.json` |
-| `git` | bool | `git init` + initial commit |
-| `ci` | bool | `.github/workflows/ci.yml` |
-| `continuity` | bool | `.ai/PROJECT_STATE.md`, `.ai/SESSION_LOG.md` |
-| `libs` | list | dependency bundles to install |
+| Toggle        | Values                    | Effect                                       |
+| ------------- | ------------------------- | -------------------------------------------- |
+| `layout`      | `flat` \| `src`           | `<name>.py` at root, or `src/<package>/`     |
+| `agent_files` | `none` \| `stub` \| `all` | see below                                    |
+| `tests`       | bool                      | `tests/` with a placeholder test             |
+| `lint`        | bool                      | ruff + mypy config, `.markdownlint.json`     |
+| `vscode`      | bool                      | `.vscode/settings.json`                      |
+| `git`         | bool                      | `git init` + initial commit                  |
+| `ci`          | bool                      | `.github/workflows/ci.yml`                   |
+| `continuity`  | bool                      | `.ai/PROJECT_STATE.md`, `.ai/SESSION_LOG.md` |
+| `libs`        | list                      | dependency bundles to install                |
 
 ### Presets
 
-| | `script` | `tool` | `standard` | `full` |
-| --- | --- | --- | --- | --- |
-| *intent* | scratch utility | packaged CLI | library/app | app + CI |
-| `layout` | flat | flat | src | src |
-| `agent_files` | stub | stub | all | all |
-| `.venv` + libs | ✓ | ✓ | ✓ | ✓ |
-| `vscode`, `.gitignore` | ✓ | ✓ | ✓ | ✓ |
-| `tests` | | ✓ | ✓ | ✓ |
-| `lint` + `pyproject` | | ✓ | ✓ | ✓ |
-| `git` | | ✓ | ✓ | ✓ |
-| `ci`, `continuity` | | | | ✓ |
+|                        | `script`        | `tool`       | `standard`  | `full`   |
+| ---------------------- | --------------- | ------------ | ----------- | -------- |
+| *intent*               | scratch utility | packaged CLI | library/app | app + CI |
+| `layout`               | flat            | flat         | src         | src      |
+| `agent_files`          | stub            | stub         | all         | all      |
+| `.venv` + libs         | ✓               | ✓            | ✓           | ✓        |
+| `vscode`, `.gitignore` | ✓               | ✓            | ✓           | ✓        |
+| `tests`                |                 | ✓            | ✓           | ✓        |
+| `lint` + `pyproject`   |                 | ✓            | ✓           | ✓        |
+| `git`                  |                 | ✓            | ✓           | ✓        |
+| `ci`, `continuity`     |                 |              |             | ✓        |
 
 `script` is deliberately minimal: a `.py`, a `.venv` with usual libraries,
 `.vscode/`, `.gitignore`, and a short `AGENTS.md` stub. No package layout, no
@@ -183,14 +183,14 @@ missing.
 
 Derived from a tally of `requirements*.txt` across the portfolio.
 
-| Bundle | Packages |
-| --- | --- |
-| `dev` | pytest, pytest-cov, ruff, mypy |
-| `data` | pandas, numpy, openpyxl, XlsxWriter, tabulate |
-| `plot` | matplotlib, seaborn |
-| `geo` | shapely, pyproj, geopandas, fiona, pyshp, simplekml |
-| `cli` | rich, colorama, tqdm, questionary |
-| `report` | python-docx, reportlab |
+| Bundle   | Packages                                            |
+| -------- | --------------------------------------------------- |
+| `dev`    | pytest, pytest-cov, ruff, mypy                      |
+| `data`   | pandas, numpy, openpyxl, XlsxWriter, tabulate       |
+| `plot`   | matplotlib, seaborn                                 |
+| `geo`    | shapely, pyproj, geopandas, fiona, pyshp, simplekml |
+| `cli`    | rich, colorama, tqdm, questionary                   |
+| `report` | python-docx, reportlab                              |
 
 Selected with `--libs data,plot`. Bundles are defined in `profiles.toml` and
 edited without touching code. `dev` is implied wherever `tests` or `lint` is on.
@@ -230,6 +230,22 @@ implementations of one job, which is the divergence the single-source-of-truth
 rule exists to prevent. A consequence worth stating plainly: a freshly scaffolded
 project has no `README.md` until Workflow A runs.
 
+### Tier correspondence
+
+`DOC_STRUCTURE.md` § Documentation tiers defines three documentation tiers, which
+map one-to-one onto the presets here:
+
+| Preset | Documentation tier | Workflow A produces |
+| --- | --- | --- |
+| `script` | none | nothing; the module docstring carries it |
+| `tool` | light | `README.md`, `TODO.md` |
+| `standard`, `full` | full | the `docs/` tree, `DOCSET_STATUS.md`, docset |
+
+The scaffolder passes its preset through in the handoff message so the tier is
+carried rather than re-derived. At `script` the handoff states that no
+documentation step is required and points at the tier-none docstring
+requirements instead of at Workflow A.
+
 The two halves compose as a sequence:
 
 ```text
@@ -260,11 +276,11 @@ and consumed by exactly one tool.
 
 ## Discovery: how each agent learns this exists
 
-| Agent | Mechanism |
-| --- | --- |
+| Agent       | Mechanism                                                                |
+| ----------- | ------------------------------------------------------------------------ |
 | Claude Code | one line in `~/.claude/CLAUDE.md` pointing at `templates/NEW_PROJECT.md` |
-| Codex | one line in `~/.codex/AGENTS.md`, same target |
-| Copilot | per-repo, via the generated `.github/copilot-instructions.md` |
+| Codex       | one line in `~/.codex/AGENTS.md`, same target                            |
+| Copilot     | per-repo, via the generated `.github/copilot-instructions.md`            |
 
 `NEW_PROJECT.md` is the provider-neutral written procedure: when to use the tool,
 how to choose a profile, the full flag reference, the instruction to lead with

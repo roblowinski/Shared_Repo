@@ -4,11 +4,61 @@ Canonical definition of the `docs/` folder layout used across all repositories.
 This is the single source of truth. The `setup-doc-structure` skill reads this
 file; do not duplicate the category list elsewhere.
 
+## Documentation tiers
+
+Documentation is proportionate to the repository. A single-file utility does not
+carry the apparatus of an application, and forcing it to produces scaffolding
+that outnumbers the code it describes — folders that stay empty and a manifest
+recording that most documents do not apply. Empty structure is not neutral: it
+is misleading, and it decays.
+
+Every repository sits at one of three tiers.
+
+| Tier      | Fits                                                                         | Documentation                                                                        |
+| --------- | ---------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| **none**  | A single script or a handful of files. No package layout.                    | No `docs/`, no `README.md`, no `TODO.md`. The module docstring is the documentation. |
+| **light** | A packaged tool with tests, still small enough to hold in one's head.        | `README.md` and `TODO.md` at the repository root. No `docs/` tree.                   |
+| **full**  | A library or application: multiple modules, real architecture, ongoing work. | The full structure below, plus the applicability evaluation and `DOCSET_STATUS.md`.  |
+
+The tiers correspond to the presets in `../templates/NEW_PROJECT.md`: `script`
+is tier none, `tool` is tier light, `standard` and `full` are tier full. One
+decision drives both the code scaffold and the documentation obligation.
+
+**Choosing a tier.** Pick the lowest tier that honestly fits, and promote when
+the repository outgrows it. Promotion is additive — a repository moving from
+none to light gains `README.md` and `TODO.md`, and one moving to full gains the
+`docs/` tree and the applicability evaluation. Nothing is discarded, and no
+document already written is invalidated by a tier change. Demotion is not a
+defined operation: if a repository has documents, it has earned its tier.
+
+Signals that a repository has outgrown tier none: a second developer, a package
+layout, a test suite, an installable entry point, or a module docstring that has
+grown past roughly a screen.
+
+### Tier none — in-code documentation only
+
+The module docstring carries the full obligation. It follows
+`../prompts/docstring_format.md` in the ordinary way, and because the script
+stands alone rather than being imported, it must additionally state:
+
+- **Invocation** — the exact command line, including required arguments.
+- **Dependencies** — third-party packages required, and how to install them.
+
+`Typical Usage` and `Inputs / Expected Data` in the standard structure already
+cover most of this; the requirement is that a reader can run the script knowing
+nothing but the file itself.
+
+No other documentation is expected, and none should be created. A tier-none
+repository with an empty `docs/` tree is non-conforming, not thorough.
+
 ## Layout
 
-Every repository uses the same seven standard categories, mirrored under
-`active/` and `archive/`. An eighth, optional `external_ref`, is added on demand
-(see below):
+The structure below applies at **tier full**. Tiers none and light do not have a
+`docs/` tree at all.
+
+At tier full, a repository uses the same seven standard categories, mirrored
+under `active/` and `archive/`. An eighth, optional `external_ref`, is added on
+demand (see below):
 
 ```text
 docs/
@@ -32,7 +82,9 @@ docs/
 
 Each leaf folder contains a `.gitkeep` so the empty structure survives a clone.
 Category folders are retained even when thin — a sparse `archive/` folder is
-correct, not a filing mistake.
+correct, not a filing mistake. This holds **within tier full**, where the empty
+folder is a filing affordance for work that is genuinely expected. It is not a
+licence to scaffold the tree in a repository that belongs at a lower tier.
 
 ## Active vs archive
 
@@ -47,16 +99,16 @@ correct, not a filing mistake.
 
 ## Categories
 
-| Category       | Holds                                                                                                                                                                                    |
-| -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `specs`        | Specifications and design documents — _what_ is to be built.                                                                                                                             |
-| `plans`        | Implementation plans — _how_ it is to be built, phased.                                                                                                                                  |
-| `todo`         | Trackers — the authoritative actionable lists (`TODO.md` and related).                                                                                                                   |
-| `reviews`      | Findings on a specific change or contribution (PR, branch, new module), evaluated around its integration. Change-scoped. See below.                                                      |
-| `audits`       | Assessment of the code as it stands (whole repo or a subsystem/dimension), independent of any change, against a standard. State-scoped. See below.                                       |
+| Category       | Holds                                                                                                                                                                                        |
+| -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `specs`        | Specifications and design documents — _what_ is to be built.                                                                                                                                 |
+| `plans`        | Implementation plans — _how_ it is to be built, phased.                                                                                                                                      |
+| `todo`         | Trackers — the authoritative actionable lists (`TODO.md` and related).                                                                                                                       |
+| `reviews`      | Findings on a specific change or contribution (PR, branch, new module), evaluated around its integration. Change-scoped. See below.                                                          |
+| `audits`       | Assessment of the code as it stands (whole repo or a subsystem/dimension), independent of any change, against a standard. State-scoped. See below.                                           |
 | `docset`       | The standard active document set — the source for a future user manual. Governed by `doc_prompts/01_DOC_STANDARDS.md` and the `04–18` document prompts; do not invent docset structure here. |
-| `journal`      | Dated chronological entries: decisions made, narratives expanding a work item, and research done. See below.                                                                             |
-| `external_ref` | _Optional._ Foreign documents captured from other repos, folders, or sources for context — not authored for this repo. Created on demand. See below.                                     |
+| `journal`      | Dated chronological entries: decisions made, narratives expanding a work item, and research done. See below.                                                                                 |
+| `external_ref` | _Optional._ Foreign documents captured from other repos, folders, or sources for context — not authored for this repo. Created on demand. See below.                                         |
 
 ## The `journal` category
 
@@ -182,9 +234,12 @@ filename convention.
 ### Standard document set
 
 Document **names and locations** are fixed below, so a document of a given kind
-is named identically in every repository. Two are unconditional — `README.md`
-and `TODO.md`. The rest are `docset` members whose presence is decided by
-evaluation, not assumed (see _Applicability_ below).
+is named identically in every repository that has it. This set is a **tier-full**
+concern; see _Documentation tiers_ above for what smaller repositories carry.
+
+Within tiers light and full, two are unconditional — `README.md` and `TODO.md`.
+The rest are `docset` members whose presence is decided by evaluation, not
+assumed (see _Applicability_ below), and exist only at tier full.
 
 | Document                  | Location              | Purpose                                    |
 | ------------------------- | --------------------- | ------------------------------------------ |
@@ -228,8 +283,9 @@ carrying a hollow `BATCH_MODE.md`.
 
 The `setup-doc-structure` skill performs this evaluation using the applicability
 logic of `doc_prompts/01_DOC_STANDARDS.md`, writes the manifest, and creates only the
-warranted documents. It is re-runnable as a repository evolves. `README.md` and
-`TODO.md` are unconditional and are never evaluated away.
+warranted documents. It is re-runnable as a repository evolves. Within tiers
+light and full, `README.md` and `TODO.md` are unconditional and are never
+evaluated away. The evaluation itself runs only at tier full.
 
 ### Collection filename convention
 

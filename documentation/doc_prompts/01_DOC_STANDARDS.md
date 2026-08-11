@@ -14,9 +14,15 @@ Names and locations are governed by `../DOC_STRUCTURE.md`; the
 standard documents are the vocabulary below, named identically in every
 repository.
 
-`README.md` and `TODO.md` are unconditional. For each remaining (`docset`)
-document, evaluate applicability against the actual repository — its code,
-purpose, inputs, and outputs — and assign one verdict:
+This prompt applies to **tier-full** repositories. Confirm the tier first
+(`../DOC_STRUCTURE.md` § Documentation tiers). At tier none there is no docset
+and no `docs/` tree — stop and say so. At tier light the obligation is
+`README.md` and `TODO.md` only; write those and stop without producing
+`DOCSET_STATUS.md`.
+
+At tier full, `README.md` and `TODO.md` are unconditional. For each remaining
+(`docset`) document, evaluate applicability against the actual repository — its
+code, purpose, inputs, and outputs — and assign one verdict:
 
 - **Present** — warranted; plan or maintain full content.
 - **Not applicable** — reasonably expected but does not apply here.

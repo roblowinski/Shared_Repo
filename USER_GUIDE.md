@@ -14,12 +14,12 @@ tests), see `README.md`. For where it's headed, see `ROADMAP.md`.
 
 Four capability groups. The first works automatically; the rest you invoke.
 
-| Capability | What it is | How you use it |
-|---|---|---|
-| **Engineering rules** | Mandatory collaboration, policy, guidance, and workflow rules in `rules/`. | **Automatic** — `~/.claude/CLAUDE.md` `@`-imports them, so every session already follows them. Nothing to invoke. |
-| **AI prompt library** | ~25 reusable, battle-tested prompts for review, investigation, planning, implementation, verification, documentation, and session handover. | **Type the prompt name** in chat (e.g. `REVIEW_CORRECTNESS`), optionally with a scope. Also `@`-imported, so lookup works everywhere. |
-| **Documentation system** | A repo-wide `docs/` folder standard, a setup skill, and a set of prompts that plan, write, and clean up documentation. | **Ask for the skill** ("set up the doc folders"); **point an agent at** the doc prompts in `documentation/doc_prompts/`. |
-| **Docstring standard** | `prompts/docstring_format.md` — the Google-style docstring format. | `@`-imported; agents follow it when writing docstrings. |
+| Capability               | What it is                                                                                                                                  | How you use it                                                                                                                        |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| **Engineering rules**    | Mandatory collaboration, policy, guidance, and workflow rules in `rules/`.                                                                  | **Automatic** — `~/.claude/CLAUDE.md` `@`-imports them, so every session already follows them. Nothing to invoke.                     |
+| **AI prompt library**    | ~25 reusable, battle-tested prompts for review, investigation, planning, implementation, verification, documentation, and session handover. | **Type the prompt name** in chat (e.g. `REVIEW_CORRECTNESS`), optionally with a scope. Also `@`-imported, so lookup works everywhere. |
+| **Documentation system** | A repo-wide `docs/` folder standard, a setup skill, and a set of prompts that plan, write, and clean up documentation.                      | **Ask for the skill** ("set up the doc folders"); **point an agent at** the doc prompts in `documentation/doc_prompts/`.              |
+| **Docstring standard**   | `prompts/docstring_format.md` — the Google-style docstring format.                                                                          | `@`-imported; agents follow it when writing docstrings.                                                                               |
 
 ### How to invoke each thing
 
@@ -39,7 +39,29 @@ Four capability groups. The first works automatically; the rest you invoke.
 
 Goal: a new repository that follows the standard from day one.
 
-### Step 1 — Scaffold the documentation structure
+### Step 0 — Pick the documentation tier
+
+Documentation is proportionate to the repository
+(`documentation/DOC_STRUCTURE.md` § Documentation tiers). Decide the tier before
+anything else, because it determines whether the rest of this workflow applies
+at all:
+
+| Tier      | Fits                     | What you do                                                                                                       |
+| --------- | ------------------------ | ----------------------------------------------------------------------------------------------------------------- |
+| **none**  | a single script          | Nothing here. Write a thorough module docstring covering invocation and dependencies. **Workflow A is finished.** |
+| **light** | a small packaged tool    | Write `README.md` and `TODO.md`. Skip to Step 4.                                                                  |
+| **full**  | a library or application | Continue to Step 1.                                                                                               |
+
+Pick the lowest tier that honestly fits and promote later; promotion is additive
+and never invalidates work already written. A single script does not get a
+`docs/` tree, and an empty tree in a small repo is non-conforming rather than
+thorough.
+
+If you scaffolded the project with `templates/NEW_PROJECT.md`, the preset already
+chose the tier — `script` is none, `tool` is light, `standard` and `full` are
+full — and the scaffolder prints it in its handoff.
+
+### Step 1 — Scaffold the documentation structure (tier full)
 
 Ask for the setup skill:
 
@@ -48,7 +70,7 @@ Ask for the setup skill:
 The `setup-doc-structure` skill (reads `documentation/DOC_STRUCTURE.md`) creates:
 
 - `docs/active/` and `docs/archive/` with the seven categories (`audits`, `docset`, `journal`, `plans`, `reviews`, `specs`, `todo`), each with a `.gitkeep`.
-- `README.md` and `TODO.md` (the two documents every repo has).
+- `README.md` and `TODO.md` (unconditional at tiers light and full).
 - `docs/active/docset/DOCSET_STATUS.md` — the applicability manifest (next step).
 
 `external_ref/` is **not** created unless you have foreign reference documents to store.
@@ -82,13 +104,13 @@ The `04`–`18` prompts are one per standard document; `01` plans the set, and
 
 As you build, the prompts carry each stage:
 
-| Situation | Prompt(s) |
-|---|---|
-| Turn confirmed findings into a plan | `PLAN_IMPLEMENTATION` |
-| Execute an approved plan, scope-controlled | `IMPLEMENT_APPROVED_PLAN` |
-| Independently verify the completed work | `VERIFY_IMPLEMENTATION` |
-| Chase a specific bug to root cause | `INVESTIGATE_DEFECT` |
-| Sanity-check a file/module on a topic | any `REVIEW_*` lens (see reference) |
+| Situation                                  | Prompt(s)                           |
+| ------------------------------------------ | ----------------------------------- |
+| Turn confirmed findings into a plan        | `PLAN_IMPLEMENTATION`               |
+| Execute an approved plan, scope-controlled | `IMPLEMENT_APPROVED_PLAN`           |
+| Independently verify the completed work    | `VERIFY_IMPLEMENTATION`             |
+| Chase a specific bug to root cause         | `INVESTIGATE_DEFECT`                |
+| Sanity-check a file/module on a topic      | any `REVIEW_*` lens (see reference) |
 
 Record decisions, research, and notes as you go in
 `docs/active/journal/` (`YYYY-MM-DD-<type>-<slug>.md`, type
@@ -194,14 +216,14 @@ across the **repo** is an audit (→ `audits/`). See `DOC_STRUCTURE.md`.
 
 ## The documentation system at a glance
 
-| Asset | Location | Role |
-|---|---|---|
-| Folder standard | `documentation/DOC_STRUCTURE.md` | Categories, active/archive mirror, naming, applicability manifest, reviews-vs-audits, staged migration. The authority. |
-| Setup skill | `~/.claude/skills/setup-doc-structure/` | Scaffolds folders, files loose docs, runs applicability, writes the manifest and migration map. |
-| Docset planner | `documentation/doc_prompts/01_DOC_STANDARDS.md` | Evaluates applicability and plans the active document set. |
-| Cleanup | `documentation/doc_prompts/02_DOC_CLEANUP_ARCHIVE.md` | Consolidate, archive to the mirror, delete junk. |
-| Audit protocol | `documentation/doc_prompts/03_SHARED_DOCUMENTATION_PROTOCOL.md` | Applied with each document prompt. |
-| Document prompts | `documentation/doc_prompts/04_…`–`documentation/doc_prompts/18_…` | One per standard docset document. |
+| Asset            | Location                                                          | Role                                                                                                                   |
+| ---------------- | ----------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| Folder standard  | `documentation/DOC_STRUCTURE.md`                                  | Categories, active/archive mirror, naming, applicability manifest, reviews-vs-audits, staged migration. The authority. |
+| Setup skill      | `~/.claude/skills/setup-doc-structure/`                           | Scaffolds folders, files loose docs, runs applicability, writes the manifest and migration map.                        |
+| Docset planner   | `documentation/doc_prompts/01_DOC_STANDARDS.md`                   | Evaluates applicability and plans the active document set.                                                             |
+| Cleanup          | `documentation/doc_prompts/02_DOC_CLEANUP_ARCHIVE.md`             | Consolidate, archive to the mirror, delete junk.                                                                       |
+| Audit protocol   | `documentation/doc_prompts/03_SHARED_DOCUMENTATION_PROTOCOL.md`   | Applied with each document prompt.                                                                                     |
+| Document prompts | `documentation/doc_prompts/04_…`–`documentation/doc_prompts/18_…` | One per standard docset document.                                                                                      |
 
 ---
 
