@@ -168,7 +168,22 @@ def render(text: str, tokens: dict[str, str]) -> str:
         return tokens[key]
 
     out = _TOKEN_RE.sub(_replace, text)
-    leftover = _TOKEN_RE.search(out)
-    if leftover:
-        raise ScaffoldError(f"unresolved token {leftover.group(0)} after render")
+    # Any surviving brace pair means markup the substitution pass could not
+    # see: "{{ spaced }}", "{{a-b}}", an unterminated "{{", or "{{{x}}}".
+    # Check for paired braces first (most common malformed case).
+    for bad in ("{{", "}}"):
+        index = out.find(bad)
+        if index != -1:
+            start = max(0, index - 20)
+            raise ScaffoldError(
+                f"malformed template markup near {out[start:index + 20]!r}"
+            )
+    # Check for any leftover single braces (handles cases like {value} from {{{x}}}).
+    for bad in ("{", "}"):
+        index = out.find(bad)
+        if index != -1:
+            start = max(0, index - 20)
+            raise ScaffoldError(
+                f"malformed template markup near {out[start:index + 20]!r}"
+            )
     return out

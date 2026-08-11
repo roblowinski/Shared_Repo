@@ -132,6 +132,26 @@ class RenderTests(unittest.TestCase):
         tokens = np.build_tokens(np.derive_names("MyTool"), cfg, "A tool.", "3.14")
         self.assertEqual(tokens["ruff_target"], "py314")
 
+    def test_malformed_token_with_spaces_raises(self):
+        with self.assertRaises(np.ScaffoldError):
+            np.render("Hello {{ spaced }}", {"spaced": "value"})
+
+    def test_malformed_token_with_hyphen_raises(self):
+        with self.assertRaises(np.ScaffoldError):
+            np.render("Hello {{a-b}}", {"a-b": "value"})
+
+    def test_unterminated_token_raises(self):
+        with self.assertRaises(np.ScaffoldError):
+            np.render("Hello {{project_name", {})
+
+    def test_triple_braces_raises(self):
+        with self.assertRaises(np.ScaffoldError):
+            np.render("Hello {{{x}}}", {"x": "value"})
+
+    def test_no_braces_roundtrips_unchanged(self):
+        text = "This is a plain template with no markup at all."
+        self.assertEqual(np.render(text, {}), text)
+
 
 if __name__ == "__main__":
     unittest.main()
