@@ -134,7 +134,7 @@ class BuildScriptTests(unittest.TestCase):
         for _display_name, filename in bpl.CATEGORY_ORDER:
             content = (bpl.SOURCE_DIR / filename).read_text(encoding="utf-8")
             all_expected.extend(bpl.PROMPT_HEADING_RE.findall(content))
-        self.assertEqual(len(all_expected), 27, "unexpected total prompt count in sources")
+        self.assertEqual(len(all_expected), 28, "unexpected total prompt count in sources")
         for identifier in all_expected:
             with self.subTest(prompt=identifier):
                 self.assertIn(f"## {identifier}\n", text)
