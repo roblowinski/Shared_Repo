@@ -14,6 +14,7 @@
 
 - **Standard library only.** No third-party imports in `new_project.py` or its tests. This is what makes the tool runnable by any agent on any machine.
 - **Invoke Python as `python`, never `py`.** The `py` launcher on this machine is broken — it resolves to a non-existent `Python313`. Every command in this plan and every command the tool prints must use `python`.
+- **The interpreter is `C:\Program Files\Python314` (Python 3.14).** Every `.venv` is created from it. The `--python` default is therefore `3.14`, not `3.13`, and ruff's `target-version` is derived from that value rather than hardcoded.
 - **Tests use `unittest`, not `pytest`.** Pytest is not installed. Match `scripts/test_build_prompt_library.py`. The spec's mention of `tmp_path` is a pytest fixture and does not apply — use `tempfile.TemporaryDirectory`.
 - **Run tests with:** `python -m unittest scripts.test_new_project -v` from the `shared` directory.
 - **Paths resolve relative to the script, not the CWD.** Follow `build_prompt_library.py`: `SCRIPT_DIR = Path(__file__).resolve().parent`, `REPO_ROOT = SCRIPT_DIR.parent`.
@@ -451,13 +452,19 @@ class RenderTests(unittest.TestCase):
         profiles = np.load_profiles(np.PROFILES_PATH)
         cfg = np.resolve_config("standard", profiles, {})
         tokens = np.build_tokens(
-            np.derive_names("MyTool"), cfg, "A tool.", "3.13"
+            np.derive_names("MyTool"), cfg, "A tool.", "3.14"
         )
         for key in (
             "project_name", "package_name", "description",
-            "python_version", "date", "year",
+            "python_version", "ruff_target", "date", "year",
         ):
             self.assertIn(key, tokens)
+
+    def test_ruff_target_derived_from_python_version(self):
+        profiles = np.load_profiles(np.PROFILES_PATH)
+        cfg = np.resolve_config("standard", profiles, {})
+        tokens = np.build_tokens(np.derive_names("MyTool"), cfg, "A tool.", "3.14")
+        self.assertEqual(tokens["ruff_target"], "py314")
 ```
 
 - [ ] **Step 2: Run test to verify it fails**
@@ -487,6 +494,8 @@ def build_tokens(
         "package_name": names["package_name"],
         "description": description,
         "python_version": python_version,
+        # Ruff wants "py314", not "3.14". Derive it so the two never drift.
+        "ruff_target": "py" + python_version.replace(".", ""),
         "date": today.isoformat(),
         "year": str(today.year),
     }
@@ -554,7 +563,7 @@ class TemplateFileTests(unittest.TestCase):
         profiles = np.load_profiles(np.PROFILES_PATH)
         cfg = np.resolve_config("full", profiles, {})
         self.tokens = np.build_tokens(
-            np.derive_names("MyTool"), cfg, "A tool.", "3.13"
+            np.derive_names("MyTool"), cfg, "A tool.", "3.14"
         )
 
     def test_every_template_renders(self):
@@ -722,7 +731,7 @@ where = ["src"]
 
 [tool.ruff]
 line-length = 88
-target-version = "py311"
+target-version = "{{ruff_target}}"
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B"]
@@ -1158,7 +1167,7 @@ class WriteTests(unittest.TestCase):
         self.profiles = np.load_profiles(np.PROFILES_PATH)
         self.names = np.derive_names("MyTool")
         self.cfg = np.resolve_config("standard", self.profiles, {})
-        self.tokens = np.build_tokens(self.names, self.cfg, "A tool.", "3.13")
+        self.tokens = np.build_tokens(self.names, self.cfg, "A tool.", "3.14")
         self._tmp = tempfile.TemporaryDirectory()
         self.root = Path(self._tmp.name)
 
@@ -1589,8 +1598,8 @@ def build_parser() -> argparse.ArgumentParser:
                         help="one-line project description")
     parser.add_argument("--package", default=None,
                         help="override the derived package name")
-    parser.add_argument("--python", default="3.13", dest="python_version",
-                        help="target Python version (default: 3.13)")
+    parser.add_argument("--python", default="3.14", dest="python_version",
+                        help="target Python version (default: 3.14)")
     parser.add_argument("--libs", default=None,
                         help="comma-separated bundles: dev,data,plot,geo,cli,report")
     parser.add_argument("--agent-files", default=None,
@@ -1801,7 +1810,7 @@ folder structure here"*, then `USER_GUIDE.md` Workflow A from Step 1.
 --dest DIR            parent directory (default: cwd)
 --desc TEXT           one-line description
 --package NAME        override the derived package name
---python VERSION      target Python (default: 3.13)
+--python VERSION      target Python (default: 3.14)
 --libs A,B            bundles: dev, data, plot, geo, cli, report
 
 --tests/--no-tests    override any preset toggle; likewise --lint, --vscode,

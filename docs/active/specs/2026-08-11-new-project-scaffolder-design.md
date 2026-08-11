@@ -117,7 +117,8 @@ it genuinely agent-agnostic.
 | `{{project_name}}`   | positional argument            | `MyTool`             |
 | `{{package_name}}`   | derived, `--package` overrides | `my_tool`            |
 | `{{description}}`    | `--desc`, else placeholder     | `Fetches tide data.` |
-| `{{python_version}}` | `--python`, else `3.13`        | `3.13`               |
+| `{{python_version}}` | `--python`, else `3.14`        | `3.14`               |
+| `{{ruff_target}}`    | derived from `python_version`  | `py314`              |
 | `{{date}}`           | today, ISO                     | `2026-08-11`         |
 | `{{year}}`           | today                          | `2026`               |
 
@@ -302,7 +303,7 @@ py new_project.py <Name> [options]
   --profile NAME        script | tool | standard | full   (default: standard)
   --desc TEXT           one-line description
   --package NAME        override derived package name
-  --python VERSION      target Python (default: 3.13)
+  --python VERSION      target Python (default: 3.14)
   --libs A,B            dependency bundles
 
   toggle overrides      --tests/--no-tests, --git/--no-git, --ci/--no-ci,
