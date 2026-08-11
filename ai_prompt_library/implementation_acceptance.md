@@ -3,7 +3,9 @@
 > Execute approved work under strict scope control, then independently verify the completed implementation against
 > the plan, acceptance criteria, repository evidence, and actual test results. Implementation and acceptance are
 > separate activities: the implementing agent reports what it changed, while the verification prompt determines
-> whether the work is complete, correct, and ready to merge.
+> whether the work is complete, correct, and ready to merge. Change review applies the same acceptance judgment
+> to a change that did not go through the approved-plan lifecycle, evaluating it against its stated intent and
+> repository standards rather than an approved plan.
 
 ---
 
@@ -927,5 +929,200 @@ State:
 * Prefer bounded corrective actions over redesign.
 * Preserve correct existing work and approved decisions.
 * Do not commit, push, merge, revert, or modify files unless explicitly instructed after the verification report.
+
+Write all output to a file. Do not respond in the chat pane.
+
+---
+
+## REVIEW_CHANGE
+
+## Purpose — REVIEW_CHANGE
+
+Review a specific change on its own merits — a pull request, branch, commit range, or working-tree diff that did
+not go through a formal approved-plan lifecycle — and produce an acceptance judgment.
+
+## Prompt — REVIEW_CHANGE
+
+Review the identified change in the current repository.
+
+This is a change-scoped review, not a repository audit. Evaluate what the change introduces and affects, against
+its stated intent and the repository's standards — not the entire file or module it happens to touch.
+
+There is no approved plan to verify against. The controlling baseline is the change's stated intent, the state
+before the change, and established repository standards, tests, and decisions.
+
+Do not assume the change is correct because it is small, already merged, its tests pass, or its description sounds
+reasonable. Judge from repository evidence and executable behavior.
+
+Do not modify code during the review.
+
+---
+
+## Source of Authority — REVIEW_CHANGE
+
+Use the following authority order:
+
+1. Current repository files and executable behavior
+2. The state before the change (the diff baseline)
+3. Established project requirements, tests, documentation, and prior decisions
+4. The change's stated intent (commit message, PR description, task, or author summary)
+
+Treat the stated intent as a claim to be verified, not as proof of what the change does.
+
+---
+
+## Change-Set Identification — REVIEW_CHANGE
+
+Before reviewing:
+
+1. Confirm the active branch and current commit.
+2. Establish the exact change-set basis: working-tree diff, staged diff, commit range, pull-request diff, or another
+   explicitly identified set.
+3. Identify every file the change touches.
+4. Separate the change under review from unrelated pre-existing working-tree changes.
+5. Record the change's stated intent, or note that none was provided.
+6. Record any ambiguity in the change-set boundary before proceeding.
+
+Do not attribute unrelated or pre-existing changes to the change under review.
+
+---
+
+## Review Scope — REVIEW_CHANGE
+
+Bound the review to the change and its blast radius:
+
+* what the change introduces, alters, or removes;
+* the behavior directly affected;
+* callers, consumers, and data or control paths that depend on the changed code.
+
+Do not audit the whole file or module merely because the change sits inside it. Note significant pre-existing
+problems adjacent to the change as observations, kept separate from findings about the change itself.
+
+---
+
+## Review Dimensions — REVIEW_CHANGE
+
+Apply the relevant focus-area lenses to the change scope. Use the dedicated lens prompt for depth where a dimension
+is significant; apply only the dimensions the change actually implicates.
+
+* Correctness — logic, hidden assumptions, edge cases, boundary conditions (REVIEW_CORRECTNESS).
+* Validation and error handling — validation placement, propagation, silent failures (REVIEW_VALIDATION,
+  REVIEW_ERROR_HANDLING).
+* Engineering and numerical integrity — methods, equations, units, signs, coordinate conventions, where applicable
+  (REVIEW_ENGINEERING_CALCULATIONS).
+* Structure and dependencies — placement, coupling, and data flow the change introduces (REVIEW_STRUCTURE,
+  REVIEW_DATA_FLOW, REVIEW_DEPENDENCIES).
+* Code quality — duplication, unnecessary abstraction, avoidable complexity, and performance where it plausibly
+  matters (REVIEW_DUPLICATION, REVIEW_SIMPLIFICATION, REVIEW_PERFORMANCE).
+* Tests — whether the change is covered, whether the tests would fail without it, edge and regression coverage
+  (REVIEW_TESTS).
+* Documentation — whether affected docs, comments, or docstrings remain accurate (REVIEW_DOC_GAPS).
+
+Do not force every lens onto a trivial change.
+
+---
+
+## Change-Specific Concerns — REVIEW_CHANGE
+
+Beyond the dimension lenses, evaluate what is specific to reviewing a change:
+
+* Intent adherence — does the change accomplish its stated purpose, no more and no less?
+* Scope discipline — does the diff include opportunistic refactoring, unrelated cleanup, renaming, or formatting
+  churn beyond what the change requires?
+* Regression risk — could the change break existing behavior on paths it touches or shares logic with?
+* Call-site completeness — for a renamed, moved, or signature-changed function, class, or module, is every caller
+  and consumer updated or intentionally preserved?
+* Compatibility — are shared interfaces, configuration, formats, exports, or persisted data affected, and handled?
+* Completeness — is the change internally complete, or does it leave a half-applied edit, an unhandled case, or a
+  stranded reference?
+
+---
+
+## Verification — REVIEW_CHANGE
+
+Where feasible and non-destructive:
+
+* run the targeted tests for the changed behavior;
+* run the affected module's tests, and lint or type-check where the repository defines them;
+* confirm that any test the change adds would fail without the change.
+
+Record exact commands and actual results. If a check cannot be run, say so and mark the affected finding as limited
+or unverified. Do not repeat a reported result without running it.
+
+---
+
+## Severity and Disposition — REVIEW_CHANGE
+
+Classify each finding as:
+
+* critical — the change is unsafe, materially incorrect, or cannot be accepted;
+* important — a correction is needed before merge;
+* minor — a bounded issue that does not block acceptance;
+* optional — an improvement not required for acceptance.
+
+Assign a Confidence (high / medium / low) and a Disposition (correct before merge / investigate before merge / may
+correct later / accept as-is / revert / separately scope).
+
+Do not inflate stylistic preferences into acceptance blockers.
+
+---
+
+## Output Format — REVIEW_CHANGE
+
+### 1. Review Scope
+
+* Change-set basis:
+* Branch / commit or range:
+* Files touched:
+* Stated intent (or none):
+* Working-tree state:
+* Review limitations:
+
+### 2. Executive Judgment
+
+State one of: ready to merge / ready to merge after minor corrections / not ready to merge / cannot determine with
+available evidence. Give a concise, evidence-based explanation.
+
+### 3. Changed-File Assessment
+
+For each changed file: file; change purpose; assessment; scope classification (required and appropriate / justified
+supporting change / unnecessary scope expansion / unrelated); issues found.
+
+### 4. Findings
+
+For each finding: severity; confidence; location; issue; expected vs actual behavior; evidence; practical risk;
+required correction. Include important positive findings worth preserving.
+
+### 5. Change-Specific Assessment
+
+Intent adherence; scope discipline; regression risk; call-site completeness; compatibility; completeness.
+
+### 6. Verification Results
+
+For each command or check: command; actual result; whether it matches any reported result; limitations.
+
+### 7. Required Corrections
+
+Only those necessary for acceptance — priority, exact issue, location, required action, verification criterion.
+
+### 8. Final Disposition
+
+Classify: accepted / accepted with minor follow-up / corrections required before acceptance / rejected / blocked by
+unavailable evidence. State whether the change is ready to merge and what must happen next.
+
+---
+
+## Rules — REVIEW_CHANGE
+
+* Review the change, not the whole file it sits in.
+* Do not modify code during the review.
+* Judge against the change's stated intent and repository standards, not a reconstructed or preferred design.
+* Verify claims against repository evidence; do not trust the change description.
+* Separate findings about the change from pre-existing adjacent issues.
+* Trace call sites and consumers before assuming an internal change is isolated.
+* Do not treat passing tests as sufficient when they do not exercise the change.
+* Do not inflate stylistic preferences into blockers.
+* Report exact commands and actual results; be explicit when verification is limited.
+* Do not commit, push, merge, revert, or modify files unless explicitly instructed after the review.
 
 Write all output to a file. Do not respond in the chat pane.

@@ -55,6 +55,7 @@ PLAN_IMPLEMENTATION — Create a phased, dependency-aware implementation plan
 
 IMPLEMENT_APPROVED_PLAN — Execute approved work without broadening scope
 VERIFY_IMPLEMENTATION   — Independently verify completed work against the approved plan
+REVIEW_CHANGE           — Review a change/diff on its own merits, no approved plan required
 
 ---
 
@@ -118,6 +119,9 @@ Confirmed findings ready for action
 Approved implementation ready to execute
 → IMPLEMENT_APPROVED_PLAN
 → VERIFY_IMPLEMENTATION
+
+Reviewing a change with no approved plan (ad-hoc edit, external contribution, exploratory branch)
+→ REVIEW_CHANGE
 
 Large approved implementation
 → IMPLEMENT_APPROVED_PLAN (Phase 1)
