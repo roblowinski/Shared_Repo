@@ -10,11 +10,16 @@ tooling")
 
 ## Problem
 
-Starting a new Python project is currently an unwritten, manually repeated
-process. The individual standards exist and are canonical — engineering rules in
-`rules/`, documentation layout in `documentation/DOC_STRUCTURE.md`, document
-content prompts in `documentation/doc_prompts/`, the prompt library in
-`prompts/` — but nothing assembles them into a new repository.
+`USER_GUIDE.md` Workflow A already standardizes the **documentation half** of
+starting a repository: doc folder structure, the docset applicability
+evaluation, the `04`–`18` content prompts, and the prompt library carrying each
+stage of the work thereafter.
+
+The **code and environment half** has no equivalent. Creating the project
+directory, virtual environment, dependency set, package layout, `pyproject.toml`,
+lint configuration, agent instruction files, and initial git history is an
+unwritten, manually repeated process. Workflow A assumes a repository that
+already exists.
 
 The consequence is visible in the portfolio. Newer repositories (`usgs_fetch`,
 `beachfill`, `FDR_Screening_Tool`, `ConceptualBeachRecovery`) converged on a
@@ -37,12 +42,15 @@ set.
    assistant.
 4. Existing canonical standards are referenced, never duplicated.
 5. The tool cannot destroy existing work.
+6. The tool hands off cleanly to Workflow A rather than competing with it.
 
 ## Non-goals
 
+- **Anything in the documentation layer.** The `docs/` tree, `README.md`,
+  `TODO.md`, `DOCSET_STATUS.md`, the applicability evaluation, and all docset
+  content belong to `setup-doc-structure` and Workflow A. The scaffolder does not
+  create them and has no `--docs` flag. See "Boundary with Workflow A".
 - Replacing or restating the shared rules files. They are loaded globally.
-- Generating docset content. That is governed by `doc_prompts/01_DOC_STANDARDS.md`
-  and prompts `04`–`18`, and is authored per project.
 - Migrating existing repositories. Retrofitting is possible via `--into-existing`
   but is not the design target.
 - A project registry, dashboard, or state validator. Those are separate ROADMAP
@@ -64,7 +72,6 @@ shared/
 │       ├── AGENTS.stub.md.tmpl
 │       ├── CLAUDE.md.tmpl
 │       ├── copilot-instructions.md.tmpl
-│       ├── README.md.tmpl
 │       ├── pyproject.toml.tmpl
 │       ├── gitignore.tmpl
 │       ├── markdownlint.json.tmpl
@@ -93,7 +100,8 @@ Rejected alternatives:
 
 - **Cookiecutter.** Adds a third-party dependency, a second config format, and a
   competing mental model. It also expects to own the whole flow, which conflicts
-  with reading `DOC_STRUCTURE.md` live and with the staged bootstrap behavior.
+  with the staged transactional-then-best-effort bootstrap behavior and with
+  handing off to Workflow A.
 - **Generation from inline Python string constants.** Editing prose would mean
   editing Python with escaped braces inside a large script. This is the option
   that rots.
@@ -132,11 +140,9 @@ requires no Python change.
 | --- | --- | --- |
 | `layout` | `flat` \| `src` | `<name>.py` at root, or `src/<package>/` |
 | `agent_files` | `none` \| `stub` \| `all` | see below |
-| `docs` | bool | `docs/active|archive/<categories>/` |
 | `tests` | bool | `tests/` with a placeholder test |
 | `lint` | bool | ruff + mypy config, `.markdownlint.json` |
 | `vscode` | bool | `.vscode/settings.json` |
-| `readme` | bool | `README.md` |
 | `git` | bool | `git init` + initial commit |
 | `ci` | bool | `.github/workflows/ci.yml` |
 | `continuity` | bool | `.ai/PROJECT_STATE.md`, `.ai/SESSION_LOG.md` |
@@ -153,14 +159,14 @@ requires no Python change.
 | `vscode`, `.gitignore` | ✓ | ✓ | ✓ | ✓ |
 | `tests` | | ✓ | ✓ | ✓ |
 | `lint` + `pyproject` | | ✓ | ✓ | ✓ |
-| `readme` | | ✓ | ✓ | ✓ |
 | `git` | | ✓ | ✓ | ✓ |
-| `docs` | | | ✓ | ✓ |
 | `ci`, `continuity` | | | | ✓ |
 
 `script` is deliberately minimal: a `.py`, a `.venv` with usual libraries,
 `.vscode/`, `.gitignore`, and a short `AGENTS.md` stub. No package layout, no
-docs set, no git.
+git.
+
+No preset creates documentation. Every tier ends by pointing at Workflow A.
 
 `continuity` appears only in `full`. ROADMAP Phase 2 calls for piloting that
 workflow manually before spreading it, and `beachfill` is currently the only
@@ -211,16 +217,44 @@ agent behavior consistent in a throwaway project.
 
 ---
 
-## Single source of truth for documentation categories
+## Boundary with Workflow A
 
-`DOC_STRUCTURE.md` states it is the single source of truth and that the category
-list must not be duplicated. `new_project.py` therefore parses the category list
-from that file at runtime rather than hardcoding it, the same contract the
-`setup-doc-structure` skill follows. If the file is unreadable or no categories
-can be parsed, the run fails before writing anything.
+`USER_GUIDE.md` Workflow A Step 1 has the `setup-doc-structure` skill create the
+`docs/` tree, `README.md`, `TODO.md`, and `docs/active/docset/DOCSET_STATUS.md`,
+then run the applicability evaluation. That is the established, canonical owner of
+the documentation layer.
 
-`external_ref` is excluded from the default scaffold, per `DOC_STRUCTURE.md`.
-Each leaf gets a `.gitkeep`.
+The scaffolder therefore **creates nothing in that layer** — no `docs/`, no
+`README.md`, no `TODO.md`. Implementing folder creation here would mean two
+implementations of one job, which is the divergence the single-source-of-truth
+rule exists to prevent. A consequence worth stating plainly: a freshly scaffolded
+project has no `README.md` until Workflow A runs.
+
+The two halves compose as a sequence:
+
+```text
+new_project.py          →  directory, venv, libraries, package layout,
+(code + environment)       pyproject, lint config, agent files, git init
+        │
+        ▼
+Workflow A Step 1       →  docs/ tree, README.md, TODO.md, DOCSET_STATUS.md
+(setup-doc-structure)
+        │
+        ▼
+Workflow A Steps 2–3    →  applicability evaluation, then doc_prompts 04–18
+        │
+        ▼
+Workflow A Steps 4–5    →  build the project using the prompt library
+```
+
+Every run ends by printing the handoff — the exact phrasing to give an agent for
+Step 1, and a pointer to `USER_GUIDE.md` Workflow A. The handoff text is the only
+place the scaffolder references the documentation layer, and it names Workflow A
+rather than restating it.
+
+Because the scaffolder no longer touches `docs/`, it does not read
+`DOC_STRUCTURE.md` at all. The category list stays defined in exactly one file
+and consumed by exactly one tool.
 
 ---
 
@@ -233,9 +267,13 @@ Each leaf gets a `.gitkeep`.
 | Copilot | per-repo, via the generated `.github/copilot-instructions.md` |
 
 `NEW_PROJECT.md` is the provider-neutral written procedure: when to use the tool,
-how to choose a profile, the full flag reference, and the instruction to lead with
-`--dry-run`. No agent-specific wrapper is required, and no logic lives in it that
-is not also in the tool.
+how to choose a profile, the full flag reference, the instruction to lead with
+`--dry-run`, and the handoff into Workflow A. No agent-specific wrapper is
+required, and no logic lives in it that is not also in the tool.
+
+It is positioned as the step **before** `USER_GUIDE.md` Workflow A, and
+`USER_GUIDE.md` gains a pointer to it so the two read as one sequence rather than
+two competing entry points.
 
 ---
 
@@ -251,8 +289,8 @@ py new_project.py <Name> [options]
   --python VERSION      target Python (default: 3.13)
   --libs A,B            dependency bundles
 
-  toggle overrides      --tests/--no-tests, --docs/--no-docs, --git/--no-git,
-                        --ci/--no-ci, --lint/--no-lint, --vscode/--no-vscode,
+  toggle overrides      --tests/--no-tests, --git/--no-git, --ci/--no-ci,
+                        --lint/--no-lint, --vscode/--no-vscode,
                         --continuity/--no-continuity, --agent-files MODE
 
   --no-venv             skip virtual environment creation
@@ -272,8 +310,8 @@ separator in the name — fail before any write.
 Two tiers of guarantee.
 
 **Stage 1 — scaffolding is transactional.** All preconditions are validated
-before any write: name validity, destination state, `DOC_STRUCTURE.md`
-readability, template presence, profile existence. If a write fails partway, the
+before any write: name validity, destination state, template presence, profile
+existence, and bundle-name validity. If a write fails partway, the
 created tree is removed and the failure reported. The filesystem is either
 untouched or correct.
 
@@ -314,9 +352,8 @@ Coverage:
 - Each preset produces exactly its declared file set.
 - CLI flags override preset toggles.
 - Rendered output contains no unresolved `{{...}}`.
-- Categories are read from `DOC_STRUCTURE.md`; a stub file with altered
-  categories changes the generated tree.
-- Unreadable `DOC_STRUCTURE.md` fails before any write.
+- No preset creates `docs/`, `README.md`, or `TODO.md` at any tier.
+- Every run emits the Workflow A handoff, including `--dry-run`.
 - Non-empty destination is refused without `--into-existing`.
 - Under `--into-existing`, existing files survive and `.new` files appear.
 - `--dry-run` writes nothing.
