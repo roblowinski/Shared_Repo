@@ -1,0 +1,44 @@
+# AGENTS.md — {{project_name}}
+
+## Scope
+
+These instructions apply to the entire repository. If a deeper-path `AGENTS.md`
+exists, the deeper file may add stricter local rules.
+
+## Project Quick Reference
+
+**What it is:** {{description}}
+
+**Entry point:**
+
+```text
+python -m {{package_name}}
+```
+
+**Run tests:**
+
+```text
+python -m pytest
+```
+
+## Development Standards
+
+Collaboration rules, Python coding standards, and engineering policy are loaded
+globally from the shared config (`~/.claude/CLAUDE.md` for Claude Code,
+`~/.codex/AGENTS.md` for Codex) and apply here without restatement. Policy rules
+are mandatory; guidance rules are recommended defaults. Project-specific rules in
+this file may be stricter but never weaker than global policy.
+
+## Package Structure
+
+New modules belong in scoped locations that reflect responsibility. Keep
+orchestration thin and push logic into focused modules under
+`src/{{package_name}}/`.
+
+## Documentation
+
+This project sits at documentation tier **full**
+(`shared/documentation/DOC_STRUCTURE.md` § Documentation tiers). The `docs/`
+tree, `README.md`, and `TODO.md` are created by the `setup-doc-structure` skill —
+see `shared/USER_GUIDE.md` Workflow A. Do not hand-create docset documents;
+use the `04`–`18` prompts.

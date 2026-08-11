@@ -9,6 +9,7 @@ from the ``shared`` directory.
 from __future__ import annotations
 
 import sys
+import tomllib
 import unittest
 from pathlib import Path
 
@@ -172,6 +173,37 @@ class RenderTests(unittest.TestCase):
         text = '{"name": "{{project_name}}"}'
         out = np.render(text, {"project_name": "MyTool"})
         self.assertEqual(out, '{"name": "MyTool"}')
+
+
+class TemplateFileTests(unittest.TestCase):
+    def setUp(self):
+        profiles, bundles = np.load_profiles(np.PROFILES_PATH)
+        cfg = np.resolve_config("full", profiles, {}, bundles)
+        self.tokens = np.build_tokens(
+            np.derive_names("MyTool"), cfg, "A tool.", "3.14"
+        )
+
+    def test_every_template_renders(self):
+        templates = sorted(np.PROJECT_TEMPLATES_DIR.glob("*.tmpl"))
+        self.assertGreater(len(templates), 0, "no templates found")
+        for path in templates:
+            with self.subTest(template=path.name):
+                out = np.render(path.read_text(encoding="utf-8"), self.tokens)
+                self.assertNotIn("{{", out)
+
+    def test_json_templates_parse(self):
+        import json
+        for name in ("markdownlint.json.tmpl", "vscode-settings.json.tmpl"):
+            with self.subTest(template=name):
+                text = (np.PROJECT_TEMPLATES_DIR / name).read_text(encoding="utf-8")
+                json.loads(np.render(text, self.tokens))
+
+    def test_pyproject_template_parses(self):
+        text = (np.PROJECT_TEMPLATES_DIR / "pyproject.toml.tmpl").read_text(
+            encoding="utf-8"
+        )
+        parsed = tomllib.loads(np.render(text, self.tokens))
+        self.assertEqual(parsed["project"]["name"], "MyTool")
 
 
 if __name__ == "__main__":

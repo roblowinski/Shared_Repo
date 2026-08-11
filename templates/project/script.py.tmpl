@@ -1,0 +1,41 @@
+#!/usr/bin/env python3
+"""{{description}}
+
+Extended description of what this script does, the problem it solves, and when
+to use it. Replace this paragraph with real content.
+
+Key Responsibilities:
+    - Describe the primary responsibility here.
+
+Inputs / Expected Data:
+    - Describe expected inputs, formats, and assumptions.
+
+Outputs / Side Effects:
+    - Describe what is produced, written, or modified.
+
+Invocation:
+    python {{package_name}}.py --help
+
+Dependencies:
+    Third-party packages required, and how to install them:
+
+        pip install -r requirements.txt
+
+Limitations / Non-Goals:
+    - State explicitly what this script does not do.
+"""
+from __future__ import annotations
+
+import argparse
+
+
+def main() -> int:
+    """Entry point. Returns a process exit code."""
+    parser = argparse.ArgumentParser(description="{{description}}")
+    parser.parse_args()
+    print("{{project_name}} — replace this with real behavior.")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -1,0 +1,21 @@
+"""{{description}}
+
+Entry point for the {{package_name}} package. Keep this module thin: parse
+arguments, wire dependencies, and delegate to focused modules.
+"""
+from __future__ import annotations
+
+import argparse
+
+
+def main() -> int:
+    """Entry point. Returns a process exit code."""
+    parser = argparse.ArgumentParser(prog="{{package_name}}",
+                                     description="{{description}}")
+    parser.parse_args()
+    print("{{project_name}} — replace this with real behavior.")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
