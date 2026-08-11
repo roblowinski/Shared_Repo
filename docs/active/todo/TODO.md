@@ -8,8 +8,9 @@ Authoritative work tracker for the `shared` repository, per
 - **Implement the new project scaffolder.** Build `scripts/new_project.py`,
   `templates/profiles.toml`, `templates/NEW_PROJECT.md`, and the
   `templates/project/` template set per the approved design at
-  `../specs/2026-08-11-new-project-scaffolder-design.md`. Implementation plan not
-  yet written.
+  `../specs/2026-08-11-new-project-scaffolder-design.md`. Implementation plan
+  ready at `../plans/2026-08-11-new-project-scaffolder.md` — 10 tasks, not yet
+  started.
 - **Add the `NEW_PROJECT.md` pointer to `USER_GUIDE.md`.** Workflow A Step 0
   references the scaffolder presets; the guide needs a forward pointer so the
   two read as one sequence. Blocked on the scaffolder existing.
