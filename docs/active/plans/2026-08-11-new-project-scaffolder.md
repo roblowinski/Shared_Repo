@@ -1047,7 +1047,7 @@ class FilePlanTests(unittest.TestCase):
     def test_standard_uses_src_layout_and_all_agent_files(self):
         plan, _ = self.plan_for("standard")
         self.assertIn("src/my_tool/__init__.py", plan)
-        self.assertIn("src/my_tool/main.py", plan)
+        self.assertIn("src/my_tool/__main__.py", plan)
         self.assertIn("AGENTS.md", plan)
         self.assertIn("CLAUDE.md", plan)
         self.assertIn(".github/copilot-instructions.md", plan)
@@ -1106,7 +1106,9 @@ def build_file_plan(cfg: dict, names: dict) -> list[tuple[str, str]]:
         plan.append((f"{pkg}.py", "script.py.tmpl"))
     else:
         plan.append((f"src/{pkg}/__init__.py", ""))
-        plan.append((f"src/{pkg}/main.py", "main.py.tmpl"))
+        # __main__.py, not main.py: AGENTS.full.md.tmpl documents the entry
+        # point as "python -m <package>", which requires this exact filename.
+        plan.append((f"src/{pkg}/__main__.py", "main.py.tmpl"))
 
     if cfg["agent_files"] == "stub":
         plan.append(("AGENTS.md", "AGENTS.stub.md.tmpl"))
