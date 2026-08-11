@@ -184,3 +184,62 @@ def render(text: str, tokens: dict[str, str]) -> str:
         index = text.find("{{", index + 2)
 
     return _TOKEN_RE.sub(_replace, text)
+
+
+# ---------------------------------------------------------------------------
+# File plan
+# ---------------------------------------------------------------------------
+
+def build_file_plan(cfg: dict, names: dict) -> list[tuple[str, str]]:
+    """Map destination paths to template names for a resolved config.
+
+    A template name of "" means the file's content is generated inline.
+    This function creates no documentation: no docs/, README.md, or TODO.md.
+    """
+    pkg = names["package_name"]
+    plan: list[tuple[str, str]] = [
+        (".gitignore", "gitignore.tmpl"),
+    ]
+
+    if cfg["layout"] == "flat":
+        plan.append((f"{pkg}.py", "script.py.tmpl"))
+    else:
+        plan.append((f"src/{pkg}/__init__.py", ""))
+        # __main__.py, not main.py: AGENTS.full.md.tmpl documents the entry
+        # point as "python -m <package>", which requires this exact filename.
+        plan.append((f"src/{pkg}/__main__.py", "main.py.tmpl"))
+
+    if cfg["agent_files"] == "stub":
+        plan.append(("AGENTS.md", "AGENTS.stub.md.tmpl"))
+    elif cfg["agent_files"] == "all":
+        plan.append(("AGENTS.md", "AGENTS.full.md.tmpl"))
+        plan.append(("CLAUDE.md", "CLAUDE.md.tmpl"))
+        plan.append((".github/copilot-instructions.md",
+                     "copilot-instructions.md.tmpl"))
+
+    if cfg["vscode"]:
+        plan.append((".vscode/settings.json", "vscode-settings.json.tmpl"))
+    if cfg["lint"]:
+        plan.append(("pyproject.toml", "pyproject.toml.tmpl"))
+        plan.append((".markdownlint.json", "markdownlint.json.tmpl"))
+    if cfg["tests"]:
+        plan.append(("tests/test_placeholder.py", "test_placeholder.py.tmpl"))
+    if cfg["ci"]:
+        plan.append((".github/workflows/ci.yml", "ci.yml.tmpl"))
+    if cfg["continuity"]:
+        plan.append((".ai/PROJECT_STATE.md", "PROJECT_STATE.md.tmpl"))
+        plan.append((".ai/SESSION_LOG.md", "SESSION_LOG.md.tmpl"))
+
+    packages = cfg["packages"]
+    if packages:
+        plan.append(("requirements.txt", ""))
+    return plan
+
+
+def inline_content(dest: str, cfg: dict, names: dict) -> str:
+    """Content for planned files that have no template file."""
+    if dest == "requirements.txt":
+        return "\n".join(cfg["packages"]) + "\n"
+    if dest.endswith("__init__.py"):
+        return f'"""{names["project_name"]} package."""\n'
+    raise ScaffoldError(f"no inline content defined for {dest}")

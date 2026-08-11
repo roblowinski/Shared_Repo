@@ -206,5 +206,69 @@ class TemplateFileTests(unittest.TestCase):
         self.assertEqual(parsed["project"]["name"], "MyTool")
 
 
+class FilePlanTests(unittest.TestCase):
+    def setUp(self):
+        self.profiles, self.bundles = np.load_profiles(np.PROFILES_PATH)
+        self.names = np.derive_names("MyTool")
+
+    def plan_for(self, profile, **overrides):
+        cfg = np.resolve_config(profile, self.profiles, overrides, self.bundles)
+        return dict(np.build_file_plan(cfg, self.names)), cfg
+
+    def test_script_profile_is_minimal(self):
+        plan, _ = self.plan_for("script")
+        self.assertIn("my_tool.py", plan)
+        self.assertIn("AGENTS.md", plan)
+        self.assertIn(".gitignore", plan)
+        self.assertIn(".vscode/settings.json", plan)
+        self.assertNotIn("pyproject.toml", plan)
+        self.assertNotIn("CLAUDE.md", plan)
+
+    def test_no_profile_creates_documentation(self):
+        for profile in ("script", "tool", "standard", "full"):
+            plan, _ = self.plan_for(profile)
+            with self.subTest(profile=profile):
+                self.assertNotIn("README.md", plan)
+                self.assertNotIn("TODO.md", plan)
+                self.assertFalse(
+                    [p for p in plan if p.startswith("docs/")],
+                    "scaffolder must not create docs/",
+                )
+
+    def test_standard_uses_src_layout_and_all_agent_files(self):
+        plan, _ = self.plan_for("standard")
+        self.assertIn("src/my_tool/__init__.py", plan)
+        self.assertIn("src/my_tool/__main__.py", plan)
+        self.assertIn("AGENTS.md", plan)
+        self.assertIn("CLAUDE.md", plan)
+        self.assertIn(".github/copilot-instructions.md", plan)
+
+    def test_full_adds_ci_and_continuity(self):
+        plan, _ = self.plan_for("full")
+        self.assertIn(".github/workflows/ci.yml", plan)
+        self.assertIn(".ai/PROJECT_STATE.md", plan)
+        self.assertIn(".ai/SESSION_LOG.md", plan)
+
+    def test_script_with_tests_override_gains_tests(self):
+        plan, _ = self.plan_for("script", tests=True)
+        self.assertTrue([p for p in plan if p.startswith("tests/")])
+
+    def test_agent_files_none_writes_no_agent_files(self):
+        plan, _ = self.plan_for("standard", agent_files="none")
+        self.assertNotIn("AGENTS.md", plan)
+        self.assertNotIn("CLAUDE.md", plan)
+
+    def test_every_planned_template_exists(self):
+        for profile in ("script", "tool", "standard", "full"):
+            plan, _ = self.plan_for(profile)
+            for dest, template in plan.items():
+                if template:
+                    with self.subTest(profile=profile, dest=dest):
+                        self.assertTrue(
+                            (np.PROJECT_TEMPLATES_DIR / template).is_file(),
+                            f"missing template {template}",
+                        )
+
+
 if __name__ == "__main__":
     unittest.main()
