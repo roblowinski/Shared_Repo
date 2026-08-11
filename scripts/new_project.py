@@ -133,3 +133,42 @@ def derive_names(project_name: str, package_override: str | None = None) -> dict
             f"Python identifier; pass --package to set it explicitly"
         )
     return {"project_name": name, "package_name": package}
+
+
+# ---------------------------------------------------------------------------
+# Rendering
+# ---------------------------------------------------------------------------
+
+_TOKEN_RE = re.compile(r"\{\{(\w+)\}\}")
+
+
+def build_tokens(
+    names: dict, cfg: dict, description: str, python_version: str
+) -> dict[str, str]:
+    """Assemble the substitution tokens for a render pass."""
+    today = date.today()
+    return {
+        "project_name": names["project_name"],
+        "package_name": names["package_name"],
+        "description": description,
+        "python_version": python_version,
+        # Ruff wants "py314", not "3.14". Derive it so the two never drift.
+        "ruff_target": "py" + python_version.replace(".", ""),
+        "date": today.isoformat(),
+        "year": str(today.year),
+    }
+
+
+def render(text: str, tokens: dict[str, str]) -> str:
+    """Substitute ``{{token}}`` placeholders, failing on any left unresolved."""
+    def _replace(match: re.Match) -> str:
+        key = match.group(1)
+        if key not in tokens:
+            raise ScaffoldError(f"template uses unknown token {{{{{key}}}}}")
+        return tokens[key]
+
+    out = _TOKEN_RE.sub(_replace, text)
+    leftover = _TOKEN_RE.search(out)
+    if leftover:
+        raise ScaffoldError(f"unresolved token {leftover.group(0)} after render")
+    return out

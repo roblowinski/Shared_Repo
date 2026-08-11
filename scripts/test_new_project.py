@@ -97,5 +97,41 @@ class NameTests(unittest.TestCase):
             np.derive_names("MyTool", package_override="not-valid")
 
 
+class RenderTests(unittest.TestCase):
+    def test_substitutes_tokens(self):
+        out = np.render("Hello {{project_name}}", {"project_name": "MyTool"})
+        self.assertEqual(out, "Hello MyTool")
+
+    def test_repeated_token_substituted_everywhere(self):
+        out = np.render("{{a}}-{{a}}", {"a": "x"})
+        self.assertEqual(out, "x-x")
+
+    def test_unresolved_token_raises(self):
+        with self.assertRaises(np.ScaffoldError) as ctx:
+            np.render("Hello {{missing}}", {"project_name": "MyTool"})
+        self.assertIn("missing", str(ctx.exception))
+
+    def test_text_without_tokens_passes_through(self):
+        self.assertEqual(np.render("plain text", {}), "plain text")
+
+    def test_build_tokens_has_all_documented_keys(self):
+        profiles, bundles = np.load_profiles(np.PROFILES_PATH)
+        cfg = np.resolve_config("standard", profiles, {}, bundles)
+        tokens = np.build_tokens(
+            np.derive_names("MyTool"), cfg, "A tool.", "3.14"
+        )
+        for key in (
+            "project_name", "package_name", "description",
+            "python_version", "ruff_target", "date", "year",
+        ):
+            self.assertIn(key, tokens)
+
+    def test_ruff_target_derived_from_python_version(self):
+        profiles, bundles = np.load_profiles(np.PROFILES_PATH)
+        cfg = np.resolve_config("standard", profiles, {}, bundles)
+        tokens = np.build_tokens(np.derive_names("MyTool"), cfg, "A tool.", "3.14")
+        self.assertEqual(tokens["ruff_target"], "py314")
+
+
 if __name__ == "__main__":
     unittest.main()
