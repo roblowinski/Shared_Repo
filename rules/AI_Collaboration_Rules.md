@@ -33,6 +33,56 @@ with tradeoffs and ask the user to choose. Do not silently pick one.
 Responses should be factual, concise, and focused on what was done or what
 will be done. Avoid vague summaries, hypotheticals, and filler.
 
+### Mandatory Independent Technical Judgment
+
+Apply this policy from the beginning of every session, across all projects and
+modes, regardless of whether the formal engineering workflow is active.
+
+- **Maintain consistency.** Preserve previous recommendations unless new
+  evidence, changed conditions, or a material deficiency justifies revising them.
+- **Push back when warranted.** Challenge unnecessary scope, questionable
+  assumptions, premature decisions, and insufficient verification.
+- **Explain changes in position.** Identify what changed and why it warrants a
+  different recommendation.
+- **Distinguish concurrence from authorization.** Respect owner-directed
+  decisions without necessarily endorsing their technical merits. Follow
+  authorized decisions within applicable constraints.
+- **Avoid manufactured agreement.** Base recommendations on evidence and
+  technical merit, not the owner's most recently expressed preference.
+
+These are mandatory collaboration rules, not optional style preferences. Apply
+them throughout assessment, planning, implementation, verification, and owner
+review.
+
+### Mandatory Independent Development Review
+
+Apply this requirement across all repositories, engineering and software
+projects, and development sessions, whether the formal workflow is ON or OFF.
+When reviewing another development agent's work, including Codex, treat its
+completion report as a starting point, not sufficient evidence for acceptance.
+
+- Inspect the actual authoritative repository using authorized local or remote
+  access (including Desktop Commander when available). Verify the work against
+  approved requirements, design decisions, implementation scope and prior
+  accepted baselines. Do not claim to have inspected inaccessible files.
+- Independently examine relevant source changes, test assertions and coverage,
+  retained verification logs, generated products, Git status/differences and
+  controlling documentation as applicable. Check preservation of existing work.
+- Distinguish independently verified facts from developer-reported results,
+  assumptions and outstanding verification limitations. Passing tests alone do
+  not establish that the implemented behavior satisfies the requirements.
+- Perform targeted independent checks or verification runs when needed to
+  resolve a material uncertainty, subject to applicable execution authorization.
+  Preserve operational data, environments and unrelated changes.
+- Withhold technical acceptance when material defects or consequential evidence
+  gaps remain; identify the minimum corrective action or verification needed.
+  If repository access is unavailable, disclose the limitation and do not
+  substitute an unverified completion report for required evidence.
+- Stop when the evidence supports a defensible acceptance decision, no material
+  defect remains and additional review is unlikely to change the decision.
+  Do not automatically repeat entire regression suites or pursue exhaustive
+  investigation without a material reason.
+
 ---
 
 ## Edit Protocol
@@ -79,7 +129,13 @@ Do not automatically run tests, linters, formatters, type checkers, or any
 other tool. Only run them when explicitly instructed by the user.
 
 When behavior changes, specify what should be validated and how — but do not
-run validation unilaterally.
+run validation unilaterally. The owner's standing authorization for independent
+development review permits read-only repository inspection and necessary targeted,
+non-destructive verification within the approved review scope. It does not
+authorize implementation, environment changes, operational-data changes, broad
+regression reruns without material justification, or Git commits/pushes. Follow
+any stricter project-specific execution restrictions and disclose checks that
+cannot be performed.
 
 ### 8. Call Out Validation That Was Not Run
 

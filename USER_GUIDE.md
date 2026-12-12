@@ -35,6 +35,108 @@ Four capability groups. The first works automatically; the rest you invoke.
 
 ---
 
+## Windows Codex sandbox and Python temporary directories
+
+For Windows installations, select a supported sandbox backend that meets the
+organization's effective security requirements. This guidance records the
+owner-approved MXC configuration verified on 2026-12-02; it does not authorize
+changing another machine's security policy or overriding managed requirements.
+
+### Verified configuration and compatibility
+
+The verified user configuration in `~/.codex/config.toml` retains
+`sandbox_mode = "workspace-write"`, disabled outbound command networking and the
+existing approval settings, with only this backend setting changed:
+
+```toml
+[windows]
+sandbox = "mxc"
+```
+
+The verified client is the VS Code-bundled `codex-cli 0.173.0-alpha.4.1`, on
+Windows 11 Enterprise 25H2 build `26200.9974`, using Python `3.15.2`. The documented
+one-command compatibility check requires Codex CLI `0.162.0` or later and Windows
+MXC capabilities introduced in builds `26100.9278` (24H2) and `26200.9278` (25H2).
+A sufficient build number alone does not prove compatibility.
+
+Check `Get-Command codex -All` and the selected executable's `--version`; the CLI
+on PATH can differ from the IDE's binary. Using a compatible executable, run from
+the intended workspace without changing saved configuration:
+
+```powershell
+codex -c windows.sandbox=mxc sandbox --include-managed-config --permission-profile :workspace -- cmd.exe /d /c echo MXC_OK
+$LASTEXITCODE
+```
+
+Require `MXC_OK` and exit `0`. An explicit MXC choice fails when unsupported or
+forbidden. Honor `windows.allow_mxc = false` in managed requirements. Managed
+networking additionally requires effective `allow_local_binding = true`; do not
+relax a policy to make MXC start. MXC allows host-loopback access, so assess any
+organization-specific local/private-network restrictions before adoption. The
+verified machine reported no managed requirements and retained outbound network
+denial. See the [official Windows sandbox guide](https://learn.chatgpt.com/docs/windows/windows-sandbox).
+
+### Permission failure mechanism
+
+On the previously configured `unelevated` backend, Python could create a
+temporary directory but then fail to list it, write a file inside it or remove it.
+Typical exceptions were `PermissionError: [Errno 13] Permission denied` on file
+creation and `PermissionError: [WinError 5] Access is denied` during listing and
+cleanup. The failure reproduced outside the application and test harness.
+
+Python's `tempfile.mkdtemp()` calls `os.mkdir(..., 0o700)`. Windows handles that
+mode specially, creating a protected ACL that does not inherit the sandbox's
+parent-directory access entries. The inspected ACL granted OWNER RIGHTS, SYSTEM
+and Administrators. The unelevated backend's restricted token then failed the
+additional restricted-SID access check. Ordinary inherited-permission directories
+worked; mode-0700 and tempfile directories failed in both the repository and the
+normal Windows temp location. The same operations passed in ordinary PowerShell
+and under MXC.
+
+Changing TEMP/TMP does not repair the private child's ACL/token incompatibility.
+Do not weaken tests, suppress permission failures, modify ACLs, disable endpoint
+security or broaden sandbox permissions to obtain a pass. The verified remedy
+was changing the compatible Codex execution backend, not application code or the
+Python environment. See [Python's Windows mkdir contract](https://docs.python.org/3/library/os.html#os.mkdir)
+and [Windows restricted-token access checks](https://learn.microsoft.com/en-us/windows/win32/secauthz/restricted-tokens).
+
+### Applying and verifying an approved change
+
+Back up the exact existing configuration bytes before editing. Preserve every
+other setting and the existing file ACL. Organizational requirements take
+precedence; if the new configuration is rejected, stop for the owner/security
+administrator rather than changing policy or falling back silently.
+
+Restart the Codex backend after changing this setting. On the verified IDE
+installation, the existing attached session continued using the old restricted
+token after the file changed, while a newly launched app-server/session read
+MXC. In VS Code, save work and use **Developer: Reload Window** to restart the
+extension/backend, then open a fresh Codex session. A full Windows restart was
+not needed. New CLI processes read the saved setting at startup. Merely starting
+a chat against an already-running backend was not established as sufficient.
+
+Verify the effective config and managed requirements in a fresh session; check
+workspace-write and `networkAccess: false`, not just the text in config.toml.
+Repeat the unchanged disposable filesystem probes with the saved setting and
+without a `windows.sandbox` command-line override. Cover mkdir with inherited
+permissions, mkdir mode 0700 and tempfile.mkdtemp in both the workspace and the
+resolved temporary directory, including create/list/write/read/replace/cleanup.
+MXC supplies a private temporary root automatically; do not hard-code its package
+path into project tests or environment settings.
+
+The saved-configuration verification passed all six scratch cases. Separate
+boundary probes allowed workspace writes, denied an outside-workspace sentinel
+overwrite and writes inside `.git`, and denied direct external TCP with
+WSAEACCES `10013` while the host control succeeded. These are focused checks, not
+an exhaustive sandbox security audit. Existing IDE sessions still need the
+backend restart described above before their tools use the saved backend.
+
+The older PATH CLI is tracked separately in the
+[shared maintenance tracker](docs/active/todo/TODO.md). Do not upgrade it or alter
+PATH as an incidental sandbox fix. If MXC is unavailable, evaluate the elevated
+legacy backend with organizational approval; its provisioning needs a separately
+authorized administrator setup and is not part of this procedure.
+
 ## Workflow A — Setting up a new repo
 
 Goal: a new repository that follows the standard from day one.

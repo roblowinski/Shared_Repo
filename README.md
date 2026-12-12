@@ -24,20 +24,20 @@ See `ROADMAP.md` for planned enhancements, adoption sequencing, and guiding prin
 
 ## Current Layout
 
-| Path                                    | What it holds                                                                      | Edit?                   |
-|-----------------------------------------|------------------------------------------------------------------------------------|-------------------------|
-| `rules/`                                | Mandatory engineering policy, workflow, collaboration, and guidance documents      | ✅ Source of truth       |
-| `ai_prompt_library/`                    | Canonical prompt sources, category files, `README.md`, and `prompt_cheat_sheet.md` | ✅ Source of truth       |
-| `documentation/`                        | Documentation folder standard (`DOC_STRUCTURE.md`) and the documentation prompt library (`doc_prompts/`) | ✅ Source of truth       |
-| `USER_GUIDE.md`                         | How to use the shared assets on a project (new-repo and cleanup workflows)          | ✅ Source of truth       |
-| `prompts/docstring_format.md`           | Hand-authored docstring-format guidance                                            | ✅ Source of truth       |
-| `prompts/ai_prompt_library_additons.md` | Hand-authored prompt-library additions document                                    | ✅ Source of truth       |
-| `prompts/ai_prompt_library.md`          | Generated combined prompt library                                                  | ❌ Do not hand-edit      |
-| `prompts/prompt_cheatsheet.md`          | Generated prompt cheat sheet                                                       | ❌ Do not hand-edit      |
-| `scripts/build_prompt_library.py`       | Builds and validates the generated prompt-library outputs                          | ✅ Code                  |
-| `scripts/test_build_prompt_library.py`  | Tests the prompt-library build behavior                                            | ✅ Code                  |
-| `temp/`                                 | Local scratch drafts and temporary material                                        | Local only; Git-ignored |
-| `ROADMAP.md`                            | Deferred tasks, future enhancements, adoption sequence, and guiding principles     | ✅ Planning document     |
+| Path                                    | What it holds                                                                                            | Edit?                  |
+| --------------------------------------- | -------------------------------------------------------------------------------------------------------- | ---------------------- |
+| `rules/`                                | Mandatory engineering policy, workflow, collaboration, and guidance documents                            | ✅ Source of truth-     |
+| `ai_prompt_library/`                    | Canonical prompt sources, category files, `README.md`, and `prompt_cheat_sheet.md`                       | ✅ Source of truth -    |
+| `documentation/`                        | Documentation folder standard (`DOC_STRUCTURE.md`) and the documentation prompt library (`doc_prompts/`) | ✅ Source of truth -    |
+| `USER_GUIDE.md`                         | How to use the shared assets on a project (new-repo and cleanup workflows)                               | ✅ Source of truth   -  |
+| `prompts/docstring_format.md`           | Hand-authored docstring-format guidance                                                                  | ✅ Source of truth   -  |
+| `prompts/ai_prompt_library_additons.md` | Hand-authored prompt-library additions document                                                          | ✅ Source of truth   -  |
+| `prompts/ai_prompt_library.md`          | Generated combined prompt library                                                                        | ❌ Do not hand-edit     |
+| `prompts/prompt_cheatsheet.md`          | Generated prompt cheat sheet                                                                             | ❌ Do not hand-edit     |
+| `scripts/build_prompt_library.py`       | Builds and validates the generated prompt-library outputs                                                | ✅ Code                 |
+| `scripts/test_build_prompt_library.py`  | Tests the prompt-library build behavior                                                                  | ✅ Code                 |
+| `temp/`                                 | Local scratch drafts and temporary material                                                              | Local only; Git-ignore |
+| `ROADMAP.md`                            | Deferred tasks, future enhancements, adoption sequence, and guiding principles                           | ✅ Planning document    |
 
 Paths used by global configuration or generated-output consumers must not be renamed or relocated without first identifying and updating every consumer.
 
@@ -332,35 +332,35 @@ Changes should remain small enough to review and reverse confidently.
 
 ## Guiding Principles
 
-1. **Single source of truth.**  
+1. **Single source of truth.**
    Every shared asset has exactly one canonical home.
 
-2. **Source → generated is sacred.**  
+2. **Source → generated is sacred.**
    Never hand-edit generated output. Edit its source and rebuild.
 
-3. **All-repo blast radius.**  
+3. **All-repo blast radius.**
    Treat changes to imported rules, prompts, templates, and tooling with corresponding care.
 
-4. **Add tooling only when it earns its place.**  
+4. **Add tooling only when it earns its place.**
    Stay standard-library and configuration-light until a concrete need justifies more machinery.
 
-5. **Shared policy, local state.**  
+5. **Shared policy, local state.**
    Standards and templates live here; each project records its own current implementation state.
 
-6. **Repository evidence outranks chat history.**  
+6. **Repository evidence outranks chat history.**
    Git state, inspected code, tests, and reproducible commands determine verified project state.
 
-7. **Facts before decisions.**  
+7. **Facts before decisions.**
    Investigate and verify existing behavior before changing it.
 
-8. **Manual workflow before automation.**  
+8. **Manual workflow before automation.**
    Prove a workflow through actual use before encoding it in hooks, scripts, or skills.
 
-9. **Provider-neutral core.**  
+9. **Provider-neutral core.**
    Provider-specific adapters may implement shared policy, but should not redefine it independently.
 
-10. **Safe and observable tooling.**  
+10. **Safe and observable tooling.**
     Shared tooling should default to non-destructive behavior and report exactly what it changed.
 
-11. **Reproducibility over convenience when impact grows.**  
+11. **Reproducibility over convenience when impact grows.**
     As the number of consumers increases, prefer traceable versions and deliberate adoption over silent global changes.

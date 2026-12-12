@@ -29,19 +29,19 @@ by which prompt-name-only lookup (e.g. typing `REVIEW_CORRECTNESS`) keeps workin
 The build script assembles categories in this fixed order (defined explicitly in the script, not discovered
 alphabetically):
 
-| # | Category | File |
-|---|----------|------|
-| 1 | Architecture & Structure | `architecture_structure.md` |
-| 2 | Correctness & Safety | `correctness_safety.md` |
-| 3 | Engineering Integrity | `engineering_integrity.md` |
-| 4 | Code Quality | `code_quality.md` |
-| 5 | Testing | `testing.md` |
-| 6 | Investigation & Planning | `investigation_planning.md` |
-| 7 | Implementation & Acceptance | `implementation_acceptance.md` |
-| 8 | General Purpose | `general_purpose.md` |
-| 9 | Documentation | `documentation.md` |
-| 10 | Session Orientation | `session_orientation.md` |
-| 11 | Session Handover | `session_handover.md` |
+| #   | Category                    | File                           |
+| --- | --------------------------- | ------------------------------ |
+| 1   | Architecture & Structure    | `architecture_structure.md`    |
+| 2   | Correctness & Safety        | `correctness_safety.md`        |
+| 3   | Engineering Integrity       | `engineering_integrity.md`     |
+| 4   | Code Quality                | `code_quality.md`              |
+| 5   | Testing                     | `testing.md`                   |
+| 6   | Investigation & Planning    | `investigation_planning.md`    |
+| 7   | Implementation & Acceptance | `implementation_acceptance.md` |
+| 8   | General Purpose             | `general_purpose.md`           |
+| 9   | Documentation               | `documentation.md`             |
+| 10  | Session Orientation         | `session_orientation.md`       |
+| 11  | Session Handover            | `session_handover.md`          |
 
 Each category file contains, in this order: the `## Category Name` heading, the category narrative blockquote, a
 `---` separator, and every prompt belonging to that category (in intended sequence, each ending with the standard
@@ -60,7 +60,7 @@ generated combined library:
 Do not edit the marker comments themselves; edit only the content between them.
 
 <!-- BEGIN:GLOBAL_HEADER -->
-# AI Prompt Library
+## AI Prompt Library
 
 ## Overview
 

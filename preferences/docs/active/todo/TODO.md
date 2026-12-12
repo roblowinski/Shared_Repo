@@ -23,6 +23,15 @@ Authoritative work tracker for the `shared` repository, per
 
 ## Deferred
 
+- **Environment maintenance — align the PATH Codex CLI with the MXC-capable IDE client.**
+  Recorded 2026-12-02: PATH resolves to `C:/SOFTWARE/node.js/codex.cmd`
+  (`0.125.0`); the secondary `%APPDATA%/npm` package also records `0.125.0`.
+  The verified VS Code client is `0.173.0-alpha.4.1`; the documented MXC
+  check requires CLI `0.162.0` or later. Review the old CLI's compatibility
+  with the shared MXC setting as a separate owner-approved environment task.
+  No upgrade, install, shim or PATH change is authorized by this item. See
+  [Windows sandbox guidance](../../../USER_GUIDE.md#windows-codex-sandbox-and-python-temporary-directories).
+
 - **Re-run the docset applicability evaluation** once the scaffolder and its
   test suite land. `PROGRAM_TESTING.md` and `CHANGELOG.md` are provisional.
 - Remaining `ROADMAP.md` phases — continuity tooling, the state validator, the
